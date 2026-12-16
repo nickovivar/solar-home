@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 1,
+  "version": 2,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -111,7 +111,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "datasource": {
@@ -167,9 +167,67 @@
       },
       "id": 2,
       "gridPos": {
-        "x": 5,
+        "x": 4,
         "y": 0,
-        "w": 5,
+        "w": 4,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Grid (calculated)",
+      "description": "Calculated: equal to the load while the inverter is on mains, zero otherwise. The inverter does not report grid power. Grid energy used to charge the battery is not included.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"operating_mode\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.operating_mode)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"grid_estimated_w\", _value: if r.operating_mode == \"mains\" then r.load_power_w else 0.0}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
         "h": 4
       },
       "datasource": {
@@ -180,7 +238,7 @@
     {
       "type": "stat",
       "title": "Battery charge",
-      "description": "State of charge reported by the inverter.",
+      "description": "Reported by the inverter. Treat it as a rough guide: it can jump within minutes. Battery voltage is more reliable.",
       "targets": [
         {
           "refId": "A",
@@ -233,9 +291,9 @@
       },
       "id": 3,
       "gridPos": {
-        "x": 10,
+        "x": 12,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "datasource": {
@@ -291,9 +349,9 @@
       },
       "id": 4,
       "gridPos": {
-        "x": 15,
+        "x": 16,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "datasource": {
@@ -371,7 +429,7 @@
     {
       "type": "timeseries",
       "title": "Power",
-      "description": "Grid power is not reported by this inverter. Panels were installed on 2026-12-15; earlier solar values are a real zero.",
+      "description": "Calculated: equal to the load while the inverter is on mains, zero otherwise. The inverter does not report grid power. Grid energy used to charge the battery is not included. Panels were installed on 2026-12-15; earlier solar values are a real zero.",
       "targets": [
         {
           "refId": "A",
@@ -380,6 +438,14 @@
             "uid": "influxdb-solar"
           },
           "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"load_power_w\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"operating_mode\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.operating_mode)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"grid_estimated_w\", _value: if r.operating_mode == \"mains\" then r.load_power_w else 0.0}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ],
       "fieldConfig": {
@@ -438,6 +504,25 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*grid_estimated_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grid (calculated)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
           }
         ]
       },
@@ -468,7 +553,7 @@
     {
       "type": "timeseries",
       "title": "Battery charge",
-      "description": "Dashed line: 20%.",
+      "description": "Dashed line: 20%. The inverter's estimate can jump within minutes; check it against battery voltage.",
       "targets": [
         {
           "refId": "A",
@@ -640,7 +725,7 @@
     {
       "type": "state-timeline",
       "title": "Power source",
-      "description": "inverter: solar and battery feed the load. mains: the grid feeds the load.",
+      "description": "mains: the grid feeds the load. inverter: solar and battery feed the load.",
       "targets": [
         {
           "refId": "A",
@@ -710,10 +795,88 @@
     },
     {
       "type": "timeseries",
+      "title": "Grid voltage",
+      "description": "Shows whether the grid is available, even when the inverter is not using it. Near zero means a grid outage.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"grid_voltage_v\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 900000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*grid_voltage_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grid voltage"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
       "title": "Energy per day (last 30 days)",
       "timeFrom": "30d",
       "hideTimeOverride": true,
-      "description": "Power added up over each local day. The first day in range and today are partial; days with missing samples read low.",
+      "description": "Power added up over each local day. The first day in range and today are partial; days with missing samples read low. Grid: calculated: equal to the load while the inverter is on mains, zero otherwise. The inverter does not report grid power. Grid energy used to charge the battery is not included.",
       "targets": [
         {
           "refId": "A",
@@ -722,6 +885,14 @@
             "uid": "influxdb-solar"
           },
           "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"load_power_w\")\n  |> aggregateWindow(every: 1d, fn: (tables=<-, column) => tables |> integral(unit: 1h, column: column), timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({r with _value: r._value / 1000.0}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"operating_mode\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.operating_mode)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"grid_estimated_w\", _value: if r.operating_mode == \"mains\" then r.load_power_w else 0.0}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: 1d, fn: (tables=<-, column) => tables |> integral(unit: 1h, column: column), timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({r with _value: r._value / 1000.0}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ],
       "fieldConfig": {
@@ -778,6 +949,25 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*grid_estimated_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grid (calculated)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
           }
         ]
       },
@@ -796,7 +986,7 @@
       "id": 10,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 32,
         "w": 24,
         "h": 9
       },
@@ -874,7 +1064,7 @@
       "id": 11,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 41,
         "w": 24,
         "h": 6
       },
