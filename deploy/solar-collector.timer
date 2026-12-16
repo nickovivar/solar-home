@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the solar collector every five minutes
+
+[Timer]
+# With the one-minute DessMonitor plan, change this to *:*:00
+OnCalendar=*:0/5
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
