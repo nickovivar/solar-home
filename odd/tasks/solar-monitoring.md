@@ -17,11 +17,13 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 
 - [x] T1 (S1) Collector, tests and live dry run.
 - [x] T2 (S3) systemd units and documentation.
-- [ ] T3 (S2, S3) Deploy. Waiting for the DessMonitor password change.
-- [ ] T4 (S1) Load and validate 7 days, then the remaining history.
-- [ ] T5 (S4) Dashboards.
+- [x] T3 (S2, S3) Deploy the bucket, the write-only token and the five-minute timer. The DessMonitor password change is postponed.
+- [ ] T4 (S1) Seven days loaded. Compare them with the app, then load the remaining history.
+- [ ] T5 (S4) Dashboard deployed and every query checked against real data. Visual review pending.
 - [ ] T6 (S5, S6) Alerts and backup. After the data is validated.
 
 ## Log
 
 - 2026-12-16: Live dry runs read 8 inverter-days each in 22-28 s with no missing columns. Private details and the original request are kept out of this public file.
+- 2026-12-16: First scheduled runs stored data; rereading a day kept the same sample count.
+- 2026-12-16: One inverter has no samples from 2026-12-10 19:00 to 2026-12-11 19:00 local time, exactly one UTC day. The gap is in DessMonitor.

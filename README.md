@@ -77,3 +77,17 @@ systemctl start solar-collector.service
 journalctl -u solar-collector.service -n 30
 systemctl enable --now solar-collector.timer
 ```
+
+## Grafana
+
+Dashboards live in `grafana/dashboards` and are read-only in the Grafana interface. Change
+the JSON here, update `/opt/solar-home`, and Grafana reloads it within 30 seconds.
+
+First-time setup, as root:
+
+```bash
+install -m 640 -g grafana grafana/datasource.yaml.example /etc/grafana/provisioning/datasources/solar.yaml
+# Set a token that can only read the solar bucket, then:
+install -m 644 grafana/dashboards.yaml /etc/grafana/provisioning/dashboards/solar.yaml
+systemctl restart grafana-server
+```

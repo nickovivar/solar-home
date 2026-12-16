@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - name: InfluxDB-Solar
+    uid: influxdb-solar
+    type: influxdb
+    access: proxy
+    url: http://127.0.0.1:8086
+    editable: false
+    jsonData:
+      version: Flux
+      organization: homelab
+      defaultBucket: solar
+    secureJsonData:
+      # Token with read access to the solar bucket only
+      token: replace-me
