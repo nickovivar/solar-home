@@ -1,0 +1,12 @@
+# Secrets
+*.env
+!*.env.example
+
+# Local state and caches
+state/
+__pycache__/
+*.pyc
+.venv/
+.codegraph/
+.atl/
+.DS_Store
