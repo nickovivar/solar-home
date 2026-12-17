@@ -134,8 +134,8 @@ systemctl restart grafana-server
 ## Alerts
 
 Grafana evaluates the rules in `grafana/alerting/rules.yaml` every minute and sends them to ntfy:
-low and critical battery voltage, grid outage, overload, and data older than 30 minutes. Battery
-limits use voltage because the reported charge percentage is unreliable. They depend on inverter
+low and critical battery voltage, grid outage, overload, data older than 30 minutes, and USB
+readings older than 10 minutes. Battery limits use voltage because the reported charge percentage is unreliable. They depend on inverter
 parameter 04, so update them together.
 
 Copy `rules.yaml` and a filled-in `contact-point.yaml.example` to

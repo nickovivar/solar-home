@@ -447,6 +447,68 @@ groups:
       group_wait: 10s
       group_interval: 5m
       repeat_interval: 4h
+  - uid: solar-nicko-usb-stale
+    title: SolarNicko USB data is stale
+    condition: C
+    for: 0s
+    noDataState: Alerting
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -7d)
+            |> filter(fn: (r) => r._measurement == "inverter_live" and r.device == "SolarNicko")
+            |> filter(fn: (r) => r._field == "load_power_w")
+            |> last()
+            |> map(fn: (r) => ({r with _value: float(v: int(v: now()) - int(v: r._time)) / 60000000000.0}))
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 10
+    annotations:
+      summary: 'SolarNicko: no live USB data'
+      description: Last sample is {{ printf "%.0f" $values.B.Value }} minutes old. The Raspberry Pi, its Wi-Fi or the USB cable may be down. DessMonitor still works as the fallback.
+    labels:
+      severity: warning
+      dashboard: solar-nicko
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
   - uid: solar-home-stale
     title: Solar Home data is stale
     condition: C
