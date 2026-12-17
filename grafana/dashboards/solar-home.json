@@ -14,7 +14,28 @@
   },
   "refresh": "1m",
   "templating": {
-    "list": []
+    "list": [
+      {
+        "type": "textbox",
+        "name": "price",
+        "label": "Price per kWh (USD)",
+        "description": "What one kWh less from the grid takes off the bill, from the November 2026 tariff.",
+        "query": "0.153",
+        "current": {
+          "text": "0.153",
+          "value": "0.153"
+        },
+        "options": [
+          {
+            "text": "0.153",
+            "value": "0.153",
+            "selected": true
+          }
+        ],
+        "hide": 0,
+        "skipUrlSync": false
+      }
+    ]
   },
   "graphTooltip": 1,
   "links": [
@@ -611,6 +632,183 @@
       }
     },
     {
+      "type": "stat",
+      "title": "Grid avoided today",
+      "description": "House consumption minus grid power, both measured every few minutes.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: -2d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> window(every: 1d)\n  |> integral(unit: 1h)\n  |> duplicate(column: \"_start\", as: \"_time\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"avoided_kwh\", _value: (r.load_power_w - r.grid_power_w) / 1000.0}))\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 32,
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Saved today",
+      "description": "Grid energy avoided times the price at the top of the page. Battery wear is not deducted.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: -2d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> window(every: 1d)\n  |> integral(unit: 1h)\n  |> duplicate(column: \"_start\", as: \"_time\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"saved_usd\", _value: (r.load_power_w - r.grid_power_w) / 1000.0 * float(v: \"${price}\")}))\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 33,
+      "gridPos": {
+        "x": 8,
+        "y": 26,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Saved this month",
+      "description": "Grid energy avoided this calendar month times the price at the top of the page. Battery wear is not deducted.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: -40d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> window(every: 1mo)\n  |> integral(unit: 1h)\n  |> duplicate(column: \"_start\", as: \"_time\")\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"saved_usd\", _value: (r.load_power_w - r.grid_power_w) / 1000.0 * float(v: \"${price}\")}))\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 34,
+      "gridPos": {
+        "x": 16,
+        "y": 26,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
       "type": "timeseries",
       "title": "What covered the house (last 30 days)",
       "timeFrom": "30d",
@@ -710,7 +908,7 @@
       "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 30,
         "w": 12,
         "h": 9
       },
@@ -788,7 +986,7 @@
       "id": 9,
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 30,
         "w": 12,
         "h": 9
       },
@@ -866,7 +1064,7 @@
       "id": 10,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 39,
         "w": 24,
         "h": 6
       },

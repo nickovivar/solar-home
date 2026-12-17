@@ -115,9 +115,26 @@ Stop the service before running `python3 -m solar_monitor usb --once`, which pri
 
 ## Grafana
 
-The SolarNicko savings panels use the inverter's energy counters: grid energy avoided is house
-consumption minus grid consumption. Set the price per kWh at the top of the dashboard; the
-default of 0.10 USD is a placeholder. Battery wear is not deducted.
+The savings panels multiply the grid energy avoided by the price at the top of the dashboard.
+Grid energy avoided is house consumption minus grid consumption: from the energy counters on
+SolarNicko, and from power readings on Solar Home. Battery wear is not deducted.
+
+The price is what one kWh less takes off the bill, not the bill divided by its kWh. The tariff
+rises with monthly consumption, so solar removes the most expensive kWh first. With the tariff
+of the November 2026 bills:
+
+| Monthly consumption | USD per kWh |
+|---|---|
+| 301 to 350 kWh | 0.103 |
+| 351 to 500 kWh | 0.105 |
+| 501 to 700 kWh | 0.1285 |
+
+Add 20.57% for the two charges that grow with consumption (solidarity 10%, public lighting
+10.57%). That gives about 0.125 for SolarNicko and 0.153 for Solar Home, whose avoided energy
+falls mostly above 500 kWh. Review both when the tariff or the monthly consumption changes.
+
+The inverter only measures the circuits connected to it, so its totals can be well below the
+electricity bill.
 
 Dashboards live in `grafana/dashboards` and are read-only in the Grafana interface. Change
 the JSON here, update `/opt/solar-home`, and Grafana reloads it within 30 seconds.

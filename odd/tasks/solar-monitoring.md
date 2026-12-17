@@ -47,4 +47,5 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-17: Parameter 04 reads 43.6 V, the factory value. The user confirmed on the screen that a higher value does not stay saved. Cause unknown; the manual documents no dependency on the alarm voltage.
 - 2026-12-17: Dashboard refresh is 10 s; all its queries together take about 1 s. Grid current registers and the machine state on grid are still unconfirmed.
 - 2026-12-17: Phone page deployed and checked with live data from both inverters. Solar Home shows its measured grid power; its data comes from the cloud and is minutes old. A remaining-battery-time estimate was left out until several nights are recorded over USB.
+- 2026-12-17: Prices per kWh taken from the November 2026 bills; the tariff tiers reproduce both bills to the cent. Solar Home got savings panels. From 2026-10-23 to 2026-11-23 the SolarNicko inverter supplied about 94 kWh of the 448 kWh billed, so most of that house is not connected to it.
 - Next: find out why parameter 04 reverts, then confirm the grid registers while on grid.

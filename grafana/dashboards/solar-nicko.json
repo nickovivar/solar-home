@@ -19,16 +19,16 @@
         "type": "textbox",
         "name": "price",
         "label": "Price per kWh (USD)",
-        "description": "Replace with the price on the electricity bill.",
-        "query": "0.10",
+        "description": "What one kWh less from the grid takes off the bill, from the November 2026 tariff.",
+        "query": "0.125",
         "current": {
-          "text": "0.10",
-          "value": "0.10"
+          "text": "0.125",
+          "value": "0.125"
         },
         "options": [
           {
-            "text": "0.10",
-            "value": "0.10",
+            "text": "0.125",
+            "value": "0.125",
             "selected": true
           }
         ],

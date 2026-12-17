@@ -140,7 +140,7 @@ function showDay(day) {
   setText("solar-day", `${day.solar_kwh.toFixed(1)} kWh`);
   setText("house-day", `${day.house_kwh.toFixed(1)} kWh`);
   setText("grid-day", `${day.grid_kwh.toFixed(1)} kWh`);
-  setText("day-title", day.grid_kwh < 0.05 ? "No grid power since midnight" : `${day.grid_kwh.toFixed(1)} kWh from the grid today`);
+  setText("day-title", day.grid_kwh < 0.05 ? "The inverter used no grid power today" : `The inverter took ${day.grid_kwh.toFixed(1)} kWh from the grid today`);
 
   const total = (hour) => (hour ? hour.sun + hour.battery + hour.grid : 0);
   const top = Math.max(200, Math.ceil(Math.max(...day.hours.map(total)) / 100) * 100);
