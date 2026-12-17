@@ -21,7 +21,7 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - [ ] T4 (S1) History loaded from 2026-10-01. Comparison with the app and older history pending.
 - [ ] T5 (S4) One dashboard per inverter in the `Solar` folder (5a1e82b, d363f20, e51e08a, 5cd802b, 196f26d); every query checked against real data. Visual review of the latest fixes pending.
 - [ ] T6 (S5, S6) Grafana alerts to ntfy deployed. The user declined a separate homelab-outage check because the network is already monitored. Backup pending.
-- [ ] T7 (S1) Local reading of SolarNicko over USB. On hold until the cable and Wi-Fi are ready. Read only.
+- [ ] T7 (S1) Local reading of SolarNicko over USB, read only. Steps 1 to 5 done (6eca6dc, 27e7ea3); step 6 in progress.
   1. User: USB-A to USB-B cable, a 5 V 2.5 A supply for the Raspberry Pi 3B, and its Wi-Fi configured while still wired.
   2. Confirm that the undervoltage flag is clear and Wi-Fi is stable, then move the Pi next to the inverter.
   3. Confirm that the inverter has the USB-B port and that the Pi detects it as a serial port.
@@ -41,4 +41,8 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-16: The ASF split-phase manual (V2.9, sibling model) documents a USB-B port that reads and changes parameters. The protocol and register table are not confirmed yet.
 - 2026-12-16: Alert limits were tested against history since 2026-10-01. Requiring two consecutive samples cut overload episodes above 90% from 47 to 11. A test alert reached ntfy.
 - 2026-12-16: The user confirmed phone notifications at both priorities with the phone locked. In the history, only the night of 2026-12-16, before the limit was raised, would have fired the battery alerts. The first night with the new limit is still to be checked.
-- Next: review the first night with parameter 04 at 47.2 V, then the weekly backup (S6).
+- 2026-12-17: The night never left the battery (minimum 47.7 V, about 75 Ah), so it did not test parameter 04.
+- 2026-12-17: The Raspberry Pi reads SolarNicko over USB (CH340, Modbus RTU, 9600 baud, unit 1). Counters match DessMonitor. About half of the requests failed without a pause between them; 0.15 s fixed it.
+- 2026-12-17: Parameter 04 reads 43.6 V, the factory value. The user confirmed on the screen that a higher value does not stay saved. Cause unknown; the manual documents no dependency on the alarm voltage.
+- 2026-12-17: Dashboard refresh is 10 s; all its queries together take about 1 s. Grid current registers and the machine state on grid are still unconfirmed.
+- Next: find out why parameter 04 reverts, confirm the grid registers while on grid, then the weekly backup (S6).

@@ -857,7 +857,7 @@
     {
       "type": "stat",
       "title": "Battery limits set in the inverter",
-      "description": "Settings read from the inverter every 10 minutes. Change them on its screen.",
+      "description": "Settings read from the inverter every 10 s. Change them on its screen.",
       "targets": [
         {
           "refId": "A",

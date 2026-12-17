@@ -160,7 +160,7 @@ class ServiceTest(unittest.TestCase):
         times = [int(line.rsplit(" ", 1)[1]) for line in lines]
         self.assertEqual({b - a for a, b in zip(times, times[1:])}, {10})
         self.assertEqual(sum("pv_temperature_c" in line for line in lines), 2)
-        self.assertEqual(sum("setting_battery_to_grid_v" in line for line in lines), 1)
+        self.assertTrue(all("setting_battery_to_grid_v" in line for line in lines))
 
     def test_reopens_the_port_after_the_cable_is_unplugged(self):
         attempts = []

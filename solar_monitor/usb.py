@@ -26,7 +26,6 @@ PAUSE_S = 0.15
 
 PERIOD_S = 10
 SLOW_EVERY = 6  # cycles: one minute
-SETTINGS_EVERY = 60  # cycles: ten minutes
 # About three days of points, kept in memory to spare the SD card.
 BUFFER_LIMIT = 3 * 86400 // PERIOD_S
 RETRY_WRITE_S = 30
@@ -248,11 +247,10 @@ class Service:
             self._report("waiting for the clock to synchronize")
             return
         timestamp = int(self._clock())
-        fields = FAST
+        # Settings are read every time to catch one that does not stay saved.
+        fields = FAST + SETTINGS
         if number % SLOW_EVERY == 0:
             fields += SLOW
-        if number % SETTINGS_EVERY == 0:
-            fields += SETTINGS
         try:
             if self._inverter is None:
                 self._inverter = Inverter(self._opener(), sleep=self._sleep)

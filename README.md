@@ -85,8 +85,8 @@ systemctl enable --now solar-collector.timer
 ## Live readings over USB
 
 `solar_monitor usb` reads an SRNE inverter from a computer connected to its USB-B port. Power,
-battery and grid values are stored every ten seconds, temperatures and energy counters every
-minute, and two settings every ten minutes. DessMonitor keeps working and stays as the fallback.
+battery, grid and two settings are stored every ten seconds, temperatures and energy counters
+every minute. DessMonitor keeps working and stays as the fallback.
 
 It only implements Modbus function 3 (read), so it cannot change a setting. The register table
 is in `solar_monitor/usb.py`, checked against DessMonitor on an ASF4880U200-H. Grid current is
