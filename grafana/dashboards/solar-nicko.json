@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 2,
+  "version": 3,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -111,7 +111,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -167,9 +167,9 @@
       },
       "id": 2,
       "gridPos": {
-        "x": 4,
+        "x": 3,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -225,9 +225,67 @@
       },
       "id": 20,
       "gridPos": {
-        "x": 8,
+        "x": 6,
         "y": 0,
-        "w": 4,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Battery",
+      "description": "Battery voltage times battery current, both measured. Positive: the battery is supplying power. Negative: it is charging.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"battery_power_w\", _value: r.battery_voltage_v * r.battery_current_a}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -293,7 +351,7 @@
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": 4,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -304,7 +362,7 @@
     {
       "type": "stat",
       "title": "Power source",
-      "description": "inverter: solar and battery feed the load. mains: the grid feeds the load.",
+      "description": "What feeds the house. Grid: the inverter passes the grid through, and any solar charges the battery. Solar + Battery: the battery adds more than 50 W to the solar power. Below 20 W, solar counts as off.",
       "targets": [
         {
           "refId": "A",
@@ -312,7 +370,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"operating_mode\")\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"operating_mode\" or r._field == \"pv_power_w\" or r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.operating_mode and exists r.pv_power_w and exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"power_source\", _value: if r.operating_mode == \"mains\" then \"Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else if r.battery_voltage_v * r.battery_current_a > 50.0 then \"Solar + Battery\" else \"Solar\"}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "fieldConfig": {
@@ -343,15 +401,15 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "",
+          "fields": "/.*/",
           "values": false
         }
       },
       "id": 4,
       "gridPos": {
-        "x": 16,
+        "x": 15,
         "y": 0,
-        "w": 4,
+        "w": 5,
         "h": 4
       },
       "datasource": {
@@ -429,7 +487,7 @@
     {
       "type": "timeseries",
       "title": "Power",
-      "description": "Calculated: equal to the load while the inverter is on mains, zero otherwise. The inverter does not report grid power. Grid energy used to charge the battery is not included. Panels were installed on 2026-12-15; earlier solar values are a real zero.",
+      "description": "Battery: battery voltage times battery current, both measured. Positive: the battery is supplying power. Negative: it is charging. Grid: calculated, equal to the load while the inverter is on mains, zero otherwise; it excludes grid energy used to charge the battery. The inverter itself uses about 60 W, so the sources add up to slightly more than the load. Panels were installed on 2026-12-15; earlier solar values are a real zero.",
       "targets": [
         {
           "refId": "A",
@@ -446,6 +504,14 @@
             "uid": "influxdb-solar"
           },
           "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"operating_mode\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.operating_mode)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"grid_estimated_w\", _value: if r.operating_mode == \"mains\" then r.load_power_w else 0.0}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"battery_power_w\", _value: r.battery_voltage_v * r.battery_current_a}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ],
       "fieldConfig": {
@@ -463,8 +529,7 @@
             "mode": "fixed",
             "fixedColor": "#338ced"
           },
-          "noValue": "No data",
-          "min": 0
+          "noValue": "No data"
         },
         "overrides": [
           {
@@ -521,6 +586,39 @@
                   "mode": "fixed",
                   "fixedColor": "#00a888"
                 }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    8
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery (+ supplying, \u2212 charging)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b56be0"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
               }
             ]
           }
@@ -725,7 +823,7 @@
     {
       "type": "state-timeline",
       "title": "Power source",
-      "description": "mains: the grid feeds the load. inverter: solar and battery feed the load.",
+      "description": "What feeds the house. Grid: the inverter passes the grid through, and any solar charges the battery. Solar + Battery: the battery adds more than 50 W to the solar power. Below 20 W, solar counts as off.",
       "targets": [
         {
           "refId": "A",
@@ -733,7 +831,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"operating_mode\")\n  |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"operating_mode\" or r._field == \"pv_power_w\" or r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.operating_mode and exists r.pv_power_w and exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"power_source\", _value: if r.operating_mode == \"mains\" then \"Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else if r.battery_voltage_v * r.battery_current_a > 50.0 then \"Solar + Battery\" else \"Solar\"}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ],
       "fieldConfig": {
@@ -751,15 +849,25 @@
             {
               "type": "value",
               "options": {
-                "inverter": {
-                  "text": "inverter",
+                "Solar": {
+                  "text": "Solar",
                   "color": "#d28e05",
                   "index": 0
                 },
-                "mains": {
-                  "text": "mains",
-                  "color": "#00a888",
+                "Solar + Battery": {
+                  "text": "Solar + Battery",
+                  "color": "#e0679b",
                   "index": 1
+                },
+                "Battery": {
+                  "text": "Battery",
+                  "color": "#b56be0",
+                  "index": 2
+                },
+                "Grid": {
+                  "text": "Grid",
+                  "color": "#00a888",
+                  "index": 3
                 }
               }
             }
