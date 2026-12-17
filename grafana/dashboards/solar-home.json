@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 2,
+  "version": 3,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -612,10 +612,10 @@
     },
     {
       "type": "timeseries",
-      "title": "Energy per day (last 30 days)",
+      "title": "What covered the house (last 30 days)",
       "timeFrom": "30d",
       "hideTimeOverride": true,
-      "description": "Power added up over each local day. The first day in range and today are partial; days with missing samples read low.",
+      "description": "Each bar is one local day: energy taken from the grid, and house consumption above it, which solar covered. Calculated from power samples; days with missing samples read low. Grid includes the inverter's own consumption, so the solar part reads slightly low.",
       "targets": [
         {
           "refId": "A",
@@ -623,7 +623,15 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> aggregateWindow(every: 1d, fn: (tables=<-, column) => tables |> integral(unit: 1h, column: column), timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({r with _value: r._value / 1000.0}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> aggregateWindow(every: 1d, fn: (tables=<-, column) => tables |> integral(unit: 1h, column: column), timeSrc: \"_start\", createEmpty: false)\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"avoided_kwh\", _value: if r.load_power_w > r.grid_power_w then (r.load_power_w - r.grid_power_w) / 1000.0 else 0.0}))\n  |> group(columns: [\"_field\"])\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> aggregateWindow(every: 1d, fn: (tables=<-, column) => tables |> integral(unit: 1h, column: column), timeSrc: \"_start\", createEmpty: false)\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _field: \"grid_kwh\", _value: r.grid_power_w / 1000.0}))\n  |> group(columns: [\"_field\"])\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ],
       "fieldConfig": {
@@ -639,14 +647,18 @@
             "barAlignment": 1,
             "barWidthFactor": 0.7,
             "showPoints": "never",
-            "axisBorderShow": false
+            "axisBorderShow": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
           }
         },
         "overrides": [
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/.*pv_power_w.*/"
+              "options": "/.*avoided_kwh.*/"
             },
             "properties": [
               {
@@ -665,26 +677,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/.*load_power_w.*/"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Load"
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/.*grid_power_w.*/"
+              "options": "/.*grid_kwh.*/"
             },
             "properties": [
               {
@@ -714,11 +707,89 @@
           "sort": "none"
         }
       },
-      "id": 9,
+      "id": 36,
       "gridPos": {
         "x": 0,
         "y": 26,
-        "w": 24,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Solar produced per day (last 30 days)",
+      "timeFrom": "30d",
+      "hideTimeOverride": true,
+      "description": "Calculated from power samples, per local day. The first day in range and today are partial; days with missing samples read low.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\")\n  |> aggregateWindow(every: 1d, fn: (tables=<-, column) => tables |> integral(unit: 1h, column: column), timeSrc: \"_start\", createEmpty: false)\n  |> map(fn: (r) => ({r with _value: r._value / 1000.0}))\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 1,
+          "min": 0,
+          "noValue": "No data",
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 0,
+            "fillOpacity": 100,
+            "barAlignment": 1,
+            "barWidthFactor": 0.7,
+            "showPoints": "never",
+            "axisBorderShow": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*pv_.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Solar"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
         "h": 9
       },
       "datasource": {

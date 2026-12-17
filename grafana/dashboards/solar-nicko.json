@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 4,
+  "version": 5,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -1134,10 +1134,10 @@
     },
     {
       "type": "timeseries",
-      "title": "Energy per day (last 30 days)",
+      "title": "Solar produced per day (last 30 days)",
       "timeFrom": "30d",
       "hideTimeOverride": true,
-      "description": "From the inverter's own energy counters, per local day. The first day in range and today are partial. Grid excludes energy used to charge the battery.",
+      "description": "Everything the panels generated, including what went into the battery. Measured by the inverter's energy counter. Today is partial.",
       "targets": [
         {
           "refId": "A",
@@ -1145,7 +1145,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_energy_total_kwh\" or r._field == \"load_energy_total_kwh\" or r._field == \"load_grid_energy_total_kwh\")\n  |> difference(nonNegative: true)\n  |> aggregateWindow(every: 1d, fn: sum, timeSrc: \"_start\", createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_energy_total_kwh\")\n  |> difference(nonNegative: true)\n  |> aggregateWindow(every: 1d, fn: sum, timeSrc: \"_start\", createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ],
       "fieldConfig": {
@@ -1168,7 +1168,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/.*pv_energy.*/"
+              "options": "/.*pv_.*/"
             },
             "properties": [
               {
@@ -1183,50 +1183,12 @@
                 }
               }
             ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/.*load_energy.*/"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Load"
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#338ced"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byRegexp",
-              "options": "/.*load_grid_energy.*/"
-            },
-            "properties": [
-              {
-                "id": "displayName",
-                "value": "Grid"
-              },
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#00a888"
-                }
-              }
-            ]
           }
         ]
       },
       "options": {
         "legend": {
-          "showLegend": true,
+          "showLegend": false,
           "displayMode": "list",
           "placement": "bottom",
           "calcs": []
