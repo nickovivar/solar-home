@@ -80,6 +80,10 @@ systemctl enable --now solar-collector.timer
 
 ## Grafana
 
+The SolarNicko savings panels use the inverter's energy counters: grid energy avoided is house
+consumption minus grid consumption. Set the price per kWh at the top of the dashboard; the
+default of 0.10 USD is a placeholder. Battery wear is not deducted.
+
 Dashboards live in `grafana/dashboards` and are read-only in the Grafana interface. Change
 the JSON here, update `/opt/solar-home`, and Grafana reloads it within 30 seconds.
 
