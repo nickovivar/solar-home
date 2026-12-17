@@ -28,6 +28,7 @@ Delivery: `main`. Tests: `python3 -m unittest`.
   4. Get the SRNE register table for the exact model. Read battery voltage alone and compare it with the inverter screen.
   5. Read the remaining values every 5 to 10 seconds, with a local buffer for network outages.
   6. Compare with DessMonitor for several days; keep DessMonitor as the fallback.
+- [x] T8 (S4) Phone page with live energy flow (9ed33dc, f908c2d). Read only, no login, home network and VPN only. Grid states were only checked with simulated data.
 
 ## Log
 
@@ -45,4 +46,5 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-17: The Raspberry Pi reads SolarNicko over USB (CH340, Modbus RTU, 9600 baud, unit 1). Counters match DessMonitor. About half of the requests failed without a pause between them; 0.15 s fixed it.
 - 2026-12-17: Parameter 04 reads 43.6 V, the factory value. The user confirmed on the screen that a higher value does not stay saved. Cause unknown; the manual documents no dependency on the alarm voltage.
 - 2026-12-17: Dashboard refresh is 10 s; all its queries together take about 1 s. Grid current registers and the machine state on grid are still unconfirmed.
+- 2026-12-17: Phone page deployed and checked with live data from both inverters. Solar Home shows its measured grid power; its data comes from the cloud and is minutes old. A remaining-battery-time estimate was left out until several nights are recorded over USB.
 - Next: find out why parameter 04 reverts, confirm the grid registers while on grid, then the weekly backup (S6).
