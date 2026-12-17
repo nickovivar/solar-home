@@ -159,8 +159,11 @@ def split(fields: dict) -> tuple[float, float, float] | None:
         return None
     measured = number(fields.get("grid_power_w"))
     if on_grid(fields):
-        grid = house if measured is None else min(house, max(0.0, measured))
-        return house - grid, 0.0, grid
+        if measured is None:
+            return 0.0, 0.0, house
+        # The meters do not match exactly; the panels cannot give more than they produce.
+        sun = min(solar, max(0.0, house - max(0.0, measured)))
+        return sun, 0.0, house - sun
     sun = min(solar, house) if solar >= SUN_W else 0.0
     return sun, house - sun, 0.0
 

@@ -100,6 +100,11 @@ class DayTest(unittest.TestCase):
         day = web.summarize_day(data, [], self.MIDNIGHT, self.MIDNIGHT + 3600)
         self.assertEqual(day["hours"][0]["battery"], 200)
 
+    def test_meter_mismatch_at_night_is_not_counted_as_sun(self):
+        night = {"load_power_w": 900, "pv_power_w": 0, "grid_power_w": 810, "operating_mode": "mains"}
+        day = web.summarize_day(self.window(3, 0, night), [], self.MIDNIGHT, self.MIDNIGHT + 14400)
+        self.assertEqual(day["hours"][3], {"sun": 0, "battery": 0, "grid": 900})
+
     def test_energy_comes_from_counters_when_they_exist(self):
         counters = [
             {"_field": "load_energy_total_kwh", "_value": "2.3"},
