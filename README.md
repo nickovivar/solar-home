@@ -9,7 +9,7 @@ client refuses every action that is not on its read-only list.
 
 ## How it works
 
-Every run reads the full current day for each inverter, then catches up any earlier day
+A full run reads the whole current day for each inverter, then catches up any earlier day
 that is not finished. Each sample keeps its own timestamp, so reading a day twice
 overwrites the same points instead of duplicating them.
 
@@ -116,6 +116,42 @@ systemctl enable --now solar-usb.service
 ```
 
 Stop the service before running `python3 -m solar_monitor usb --once`, which prints one reading.
+
+## How data reaches Grafana
+
+Nothing is sent to Grafana. Both readers write to InfluxDB, and Grafana and the phone page query it.
+
+```text
+Inverter -- USB --> Raspberry Pi (solar-usb) ------+
+                                                   +--> InfluxDB <-- queries -- Grafana, phone page
+DessMonitor cloud --> server (solar-collector) ----+
+```
+
+Both use the same client, `solar_monitor/influx.py`: a plain HTTP request to the InfluxDB write
+API, with no agent in between.
+
+```http
+POST /api/v2/write?org=<org>&bucket=<bucket>&precision=s
+Authorization: Token <write-only token>
+Content-Type: text/plain; charset=utf-8
+
+inverter_live,device=SolarNicko battery_voltage_v=53.0,load_l1_power_w=589.0,pv_power_w=702.0 1797535200
+```
+
+The body is InfluxDB line protocol: measurement, tags, fields and a Unix time in seconds. The USB
+reader sends one line per cycle with every field it could read; the example shows three.
+
+| Answer | What the USB reader does |
+|---|---|
+| 2xx | Removes the points from its queue |
+| No answer in 5 s, or any other error | Keeps the points and tries again every 30 s, up to 2,000 per request |
+| 400 or 422 | Drops the points, because sending them again would fail the same way |
+
+Sending a point twice is harmless: InfluxDB replaces a point that has the same measurement, tags
+and time.
+
+With an `http://` address the token travels unencrypted. Keep it on a trusted network, or put
+InfluxDB behind HTTPS.
 
 ## Grafana
 
