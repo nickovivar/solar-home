@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 7,
+  "version": 8,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -662,7 +662,7 @@
         "x": 0,
         "y": 4,
         "w": 16,
-        "h": 9
+        "h": 11
       },
       "datasource": {
         "type": "influxdb",
@@ -671,9 +671,9 @@
       "timeFrom": "1h"
     },
     {
-      "type": "stat",
-      "title": "Temperatures",
-      "description": "Heat sinks and transformer, read every minute. The manual protects both heat sinks at 90 °C; orange starts at 70 and red at 85. It gives no limit for the transformer.",
+      "type": "bargauge",
+      "title": "Temperatures (protection at 90 °C)",
+      "description": "Heat sinks and transformer, read every minute. A full bar is 90 °C, where the manual says the inverter protects its two heat sinks. Orange starts at 70 and red at 85. The manual gives no limit for the transformer.",
       "targets": [
         {
           "refId": "A",
@@ -687,6 +687,9 @@
       "fieldConfig": {
         "defaults": {
           "unit": "celsius",
+          "min": 0,
+          "max": 90,
+          "decimals": 0,
           "noValue": "No data",
           "color": {
             "mode": "thresholds"
@@ -695,12 +698,19 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "text",
+                "color": "green",
                 "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
               }
             ]
-          },
-          "decimals": 0
+          }
         },
         "overrides": [
           {
@@ -712,26 +722,6 @@
               {
                 "id": "displayName",
                 "value": "Solar stage"
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "text",
-                      "value": null
-                    },
-                    {
-                      "color": "orange",
-                      "value": 70
-                    },
-                    {
-                      "color": "red",
-                      "value": 85
-                    }
-                  ]
-                }
               }
             ]
           },
@@ -744,26 +734,6 @@
               {
                 "id": "displayName",
                 "value": "Inverter stage"
-              },
-              {
-                "id": "thresholds",
-                "value": {
-                  "mode": "absolute",
-                  "steps": [
-                    {
-                      "color": "text",
-                      "value": null
-                    },
-                    {
-                      "color": "orange",
-                      "value": 70
-                    },
-                    {
-                      "color": "red",
-                      "value": 85
-                    }
-                  ]
-                }
               }
             ]
           },
@@ -782,25 +752,32 @@
         ]
       },
       "options": {
-        "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 14,
+        "maxVizHeight": 26,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "fields": "",
           "values": false
-        },
-        "orientation": "vertical"
+        }
       },
       "id": 41,
       "gridPos": {
         "x": 16,
         "y": 4,
         "w": 8,
-        "h": 3
+        "h": 4
       },
       "datasource": {
         "type": "influxdb",
@@ -808,9 +785,9 @@
       }
     },
     {
-      "type": "stat",
-      "title": "House lines",
-      "description": "Consumption of each 120 V line.",
+      "type": "bargauge",
+      "title": "House lines (full bar is 4 kW)",
+      "description": "Consumption of each 120 V line. 4 kW is half of the 8 kW rating of the inverter.",
       "targets": [
         {
           "refId": "A",
@@ -824,6 +801,8 @@
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
+          "min": 0,
+          "max": 4000,
           "noValue": "No data",
           "color": {
             "mode": "thresholds"
@@ -848,6 +827,13 @@
               {
                 "id": "displayName",
                 "value": "Line 1"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
               }
             ]
           },
@@ -860,29 +846,43 @@
               {
                 "id": "displayName",
                 "value": "Line 2"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
               }
             ]
           }
         ]
       },
       "options": {
-        "colorMode": "none",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 14,
+        "maxVizHeight": 26,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "fields": "",
           "values": false
-        },
-        "orientation": "vertical"
+        }
       },
       "id": 42,
       "gridPos": {
         "x": 16,
-        "y": 7,
+        "y": 8,
         "w": 8,
         "h": 3
       },
@@ -892,9 +892,9 @@
       }
     },
     {
-      "type": "stat",
-      "title": "Battery limits set in the inverter",
-      "description": "Settings read from the inverter every 10 s. Change them on its screen.",
+      "type": "bargauge",
+      "title": "Battery voltage and limits",
+      "description": "All bars run from 40 to 60 V. The house moves to the grid when the battery falls below parameter 04, and back to the battery above parameter 05. Both limits are read from the inverter every 10 s; change them on its screen.",
       "targets": [
         {
           "refId": "A",
@@ -902,12 +902,15 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"setting_battery_to_grid_v\" or r._field == \"setting_grid_to_battery_v\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"setting_battery_to_grid_v\" or r._field == \"setting_grid_to_battery_v\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "unit": "volt",
+          "min": 40,
+          "max": 60,
+          "decimals": 1,
           "noValue": "No data",
           "color": {
             "mode": "thresholds"
@@ -920,10 +923,28 @@
                 "value": null
               }
             ]
-          },
-          "decimals": 1
+          }
         },
         "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_voltage_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery now"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b56be0"
+                }
+              }
+            ]
+          },
           {
             "matcher": {
               "id": "byRegexp",
@@ -933,6 +954,13 @@
               {
                 "id": "displayName",
                 "value": "To grid below (04)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
               }
             ]
           },
@@ -944,32 +972,46 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Back to battery above (05)"
+                "value": "To battery above (05)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
               }
             ]
           }
         ]
       },
       "options": {
-        "colorMode": "none",
-        "graphMode": "none",
-        "justifyMode": "auto",
-        "textMode": "value_and_name",
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 14,
+        "maxVizHeight": 26,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false
+        },
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
           ],
           "fields": "",
           "values": false
-        },
-        "orientation": "vertical"
+        }
       },
       "id": 43,
       "gridPos": {
         "x": 16,
-        "y": 10,
+        "y": 11,
         "w": 8,
-        "h": 3
+        "h": 4
       },
       "datasource": {
         "type": "influxdb",
@@ -1131,7 +1173,7 @@
       "id": 6,
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 15,
         "w": 24,
         "h": 9
       },
@@ -1190,7 +1232,7 @@
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 24,
         "w": 4,
         "h": 4
       },
@@ -1249,7 +1291,7 @@
       "id": 31,
       "gridPos": {
         "x": 4,
-        "y": 22,
+        "y": 24,
         "w": 4,
         "h": 4
       },
@@ -1308,7 +1350,7 @@
       "id": 32,
       "gridPos": {
         "x": 8,
-        "y": 22,
+        "y": 24,
         "w": 4,
         "h": 4
       },
@@ -1367,7 +1409,7 @@
       "id": 33,
       "gridPos": {
         "x": 12,
-        "y": 22,
+        "y": 24,
         "w": 4,
         "h": 4
       },
@@ -1426,7 +1468,7 @@
       "id": 34,
       "gridPos": {
         "x": 16,
-        "y": 22,
+        "y": 24,
         "w": 4,
         "h": 4
       },
@@ -1485,7 +1527,7 @@
       "id": 35,
       "gridPos": {
         "x": 20,
-        "y": 22,
+        "y": 24,
         "w": 4,
         "h": 4
       },
@@ -1594,7 +1636,7 @@
       "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 28,
         "w": 12,
         "h": 9
       },
@@ -1672,7 +1714,7 @@
       "id": 10,
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 28,
         "w": 12,
         "h": 9
       },
@@ -1767,7 +1809,7 @@
       "id": 7,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -1844,7 +1886,7 @@
       "id": 8,
       "gridPos": {
         "x": 12,
-        "y": 35,
+        "y": 37,
         "w": 12,
         "h": 8
       },
@@ -1959,7 +2001,7 @@
       "id": 44,
       "gridPos": {
         "x": 0,
-        "y": 43,
+        "y": 45,
         "w": 24,
         "h": 8
       },
@@ -2040,7 +2082,7 @@
       "id": 9,
       "gridPos": {
         "x": 0,
-        "y": 51,
+        "y": 53,
         "w": 24,
         "h": 5
       },
@@ -2118,7 +2160,7 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 58,
         "w": 24,
         "h": 6
       },
@@ -2196,7 +2238,7 @@
       "id": 11,
       "gridPos": {
         "x": 0,
-        "y": 62,
+        "y": 64,
         "w": 24,
         "h": 6
       },
