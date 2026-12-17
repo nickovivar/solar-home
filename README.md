@@ -133,6 +133,9 @@ Add 20.57% for the two charges that grow with consumption (solidarity 10%, publi
 10.57%). That gives about 0.125 for SolarNicko and 0.153 for Solar Home, whose avoided energy
 falls mostly above 500 kWh. Review both when the tariff or the monthly consumption changes.
 
+Grafana keeps the price in the page address (`var-price`), so an old tab or bookmark still shows
+the previous one. Open the dashboard without it after changing the default.
+
 The inverter only measures the circuits connected to it, so its totals can be well below the
 electricity bill.
 

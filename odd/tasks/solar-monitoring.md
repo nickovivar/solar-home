@@ -19,7 +19,7 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - [x] T2 (S3) systemd units and documentation.
 - [x] T3 (S2, S3) Deploy the bucket, the write-only token and the five-minute timer. The DessMonitor password change is postponed.
 - [ ] T4 (S1) History loaded from 2026-10-01. Comparison with the app and older history pending.
-- [ ] T5 (S4) One dashboard per inverter in the `Solar` folder (5a1e82b, d363f20, e51e08a, 5cd802b, 196f26d); every query checked against real data. Visual review of the latest fixes pending.
+- [x] T5 (S4) One dashboard per inverter in the `Solar` folder (5a1e82b, d363f20, e51e08a, 5cd802b, 196f26d); every query checked against real data. The user reviewed the panels and asked for the last changes on 2026-12-17.
 - [x] T6 (S5, S6) Grafana alerts to ntfy deployed. The user declined a separate homelab-outage check because the network is already monitored. Weekly container backup scheduled; the first one was checked for integrity and content, a full restore was not tested.
 - [ ] T7 (S1) Local reading of SolarNicko over USB, read only. Steps 1 to 5 done (6eca6dc, 27e7ea3); step 6 in progress.
   1. User: USB-A to USB-B cable, a 5 V 2.5 A supply for the Raspberry Pi 3B, and its Wi-Fi configured while still wired.
@@ -48,4 +48,9 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-17: Dashboard refresh is 10 s; all its queries together take about 1 s. Grid current registers and the machine state on grid are still unconfirmed.
 - 2026-12-17: Phone page deployed and checked with live data from both inverters. Solar Home shows its measured grid power; its data comes from the cloud and is minutes old. A remaining-battery-time estimate was left out until several nights are recorded over USB.
 - 2026-12-17: Prices per kWh taken from the November 2026 bills; the tariff tiers reproduce both bills to the cent. Solar Home got savings panels. From 2026-10-23 to 2026-11-23 the SolarNicko inverter supplied about 94 kWh of the 448 kWh billed, so most of that house is not connected to it.
-- Next: find out why parameter 04 reverts, then confirm the grid registers while on grid.
+- 2026-12-17: Correction: the rest was mainly one large load on a bypass, because at full power it took the inverter to 104% of capacity. At reduced power the inverter ran at 52 to 58% per line. It has not been seen yet with solar and battery first.
+- 2026-12-17: At the user's request, one manual write tried to set parameter 04 (register 0xE01B) to 47.2 V. The inverter refused it with exception 0x0B, "permission denied" in SRNE protocol 1.96, and nothing changed. Register 0x0211 reads 0, "users have not entered password"; the battery type is gel. No password was tried. The USB reader stays read only.
+- 2026-12-17: The same document gives machine state 2 as grid and 3 as inverter for split-phase models, and 0x0214 as grid current. Still to be seen on real grid.
+- 2026-12-17: Days under the former one-minute DessMonitor plan return about 1,700 samples through the API, against about 300 without it. If the plan is bought again, change `solar-collector.timer` to one minute.
+- Decided: parameter 04 stays at 43.6 V and the user checks the battery daily. No fast-discharge alert for now.
+- Next: confirm the grid registers while on grid, and compare USB with DessMonitor over several days (T7 step 6).
