@@ -63,6 +63,8 @@ h2 { font-size: 13px; font-weight: 600; color: var(--soft); }
 .flow.back { animation-direction: reverse; }
 #flow-grid { stroke: var(--grid); } #flow-solar { stroke: var(--solar); } #flow-battery { stroke: var(--battery); } #flow-house { stroke: var(--house); }
 .off { display: none; }
+/* Until the first answer, show no sun, flow or level that could be wrong. */
+[data-state="loading"] :is(.flow, #sun, #moon, #cell-level, #bar-fill, #inverter) { visibility: hidden; }
 @keyframes flow { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
 
