@@ -11,7 +11,7 @@ from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import usb
+from . import usb, web
 from .api import ApiError, Client, Unavailable
 from .collector import Collector
 from .influx import DryRunWriter, WriteError, Writer
@@ -38,6 +38,9 @@ def parser() -> argparse.ArgumentParser:
     live.add_argument(
         "--once", action="store_true", help="print one reading and exit, without storing it"
     )
+    page = commands.add_parser("web", help="serve the phone page")
+    page.add_argument("--host", default="0.0.0.0")
+    page.add_argument("--port", type=int, default=8090)
     return root
 
 
@@ -70,6 +73,19 @@ def run_usb(once: bool) -> int:
     return 0
 
 
+def run_web(host: str, port: int) -> int:
+    database = web.Database(
+        required("INFLUX_URL"),
+        required("INFLUX_ORG"),
+        required("INFLUX_BUCKET"),
+        required("INFLUX_TOKEN"),
+    )
+    devices = [name.strip() for name in required("WEB_DEVICES").split(",")]
+    zone = ZoneInfo(os.environ.get("DEVICE_TIMEZONE", "America/Guayaquil"))
+    web.make_server(web.App(database, devices, zone), host, port).serve_forever()
+    return 0
+
+
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
     if args.command == "backfill" and args.first > args.last:
@@ -78,6 +94,8 @@ def main(argv=None) -> int:
     log = logging.getLogger("solar_monitor")
     if args.command == "usb":
         return run_usb(args.once)
+    if args.command == "web":
+        return run_web(args.host, args.port)
 
     client = Client(
         required("DESS_USER"),

@@ -1,0 +1,20 @@
+[Unit]
+Description=Serve the solar phone page
+Wants=network-online.target
+After=network-online.target influxdb.service
+
+[Service]
+WorkingDirectory=/opt/solar-home
+EnvironmentFile=/etc/solar-home/web.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m solar_monitor web --port 8090
+Restart=always
+RestartSec=10
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

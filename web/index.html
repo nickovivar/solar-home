@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0F1216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Solar">
+<title>Solar</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main id="app" data-state="loading">
+  <header>
+    <div id="devices" class="devices" role="group" aria-label="Inverter"></div>
+    <p id="freshness" class="freshness" data-level="wait"><span class="dot"></span><span id="age">Connecting</span></p>
+  </header>
+
+  <h1 id="title">Loading</h1>
+  <p id="subtitle" class="subtitle">&nbsp;</p>
+
+  <section class="scene" aria-label="Energy now">
+    <svg viewBox="0 0 350 262" aria-hidden="true">
+      <g id="sun"><circle cx="52" cy="46" r="20"/><path d="M80.0 46.0L87.0 46.0 M71.8 65.8L76.7 70.7 M52.0 74.0L52.0 81.0 M32.2 65.8L27.3 70.7 M24.0 46.0L17.0 46.0 M32.2 26.2L27.3 21.3 M52.0 18.0L52.0 11.0 M71.8 26.2L76.7 21.3"/></g>
+      <path id="moon" d="M60 28a20 20 0 1 0 10 32a17 17 0 0 1-10-32z"/>
+      <rect class="wall" x="108" y="140" width="208" height="112" rx="4"/>
+      <polygon class="roof" points="148,70 276,70 328,144 96,144"/>
+      <g id="panels">
+          <polygon points="152.8,78 174.2,78 162.8,104 135.0,104"/>
+          <polygon points="177.1,78 198.4,78 194.3,104 166.6,104"/>
+          <polygon points="201.3,78 222.7,78 225.9,104 198.1,104"/>
+          <polygon points="225.6,78 246.9,78 257.4,104 229.7,104"/>
+          <polygon points="249.8,78 271.2,78 289.0,104 261.2,104"/>
+          <polygon points="131.6,109 160.6,109 149.2,135 113.7,135"/>
+          <polygon points="164.5,109 193.5,109 189.4,135 154.0,135"/>
+          <polygon points="197.5,109 226.5,109 229.7,135 194.3,135"/>
+          <polygon points="230.5,109 259.5,109 270.0,135 234.6,135"/>
+          <polygon points="263.4,109 292.4,109 310.3,135 274.8,135"/>
+      </g>
+      <path class="ground" d="M0 252H350"/>
+      <path id="pole" d="M36 252V112M16 126H56M21 142H51"/>
+      <path id="idle-wire" d="M56 126Q84 160 108 166"/>
+      <g id="cell"><rect x="124" y="174" width="36" height="66" rx="7"/><rect class="cap" x="134" y="168" width="16" height="6" rx="2"/><rect id="cell-level" class="cap" x="128" y="178" width="28" height="58" rx="4"/></g>
+      <rect class="box" x="196" y="188" width="32" height="40" rx="6"/><circle class="knob" cx="212" cy="208" r="5"/>
+      <g id="window"><rect x="258" y="182" width="42" height="46" rx="4"/><path d="M279 182V228M258 205H300"/></g>
+      <path id="flow-grid" class="flow" d="M56 126Q78 157 108 157H202V186"/>
+      <path id="flow-solar" class="flow" d="M221 148V186"/>
+      <path id="flow-battery" class="flow" d="M164 208H196"/>
+      <path id="flow-house" class="flow" d="M228 208H256"/>
+    </svg>
+    <div class="reading solar" data-kind="solar"><h2>Solar</h2><p id="solar" class="power">–</p></div>
+  </section>
+
+  <section class="readings" aria-label="Power">
+    <div class="reading" data-kind="grid"><h2>Grid</h2><p id="grid" class="power">–</p><p id="grid-note" class="note">&nbsp;</p></div>
+    <div class="reading" data-kind="battery"><h2>Battery</h2><p id="battery" class="power">–</p><p id="battery-note" class="note">&nbsp;</p></div>
+    <div class="reading" data-kind="house"><h2>House</h2><p id="house" class="power">–</p><p class="note">Using now</p></div>
+  </section>
+
+  <section class="card">
+    <div class="row"><h2 id="charge">Battery</h2><span id="volts">–</span></div>
+    <div id="bar" class="bar"><div id="bar-fill"></div></div>
+    <p id="limit" class="note">&nbsp;</p>
+  </section>
+
+  <section class="totals" aria-label="Today">
+    <div><h2>Solar today</h2><p id="solar-day">–</p></div>
+    <div><h2>House today</h2><p id="house-day">–</p></div>
+    <div><h2>Grid today</h2><p id="grid-day">–</p></div>
+  </section>
+
+  <section class="day">
+    <h1 id="day-title">Today</h1>
+    <div class="row"><h2>What ran the house</h2><span class="note">Average watts per hour</span></div>
+    <svg id="chart" viewBox="0 0 350 186" role="img" aria-label="House power by hour"></svg>
+    <p id="bar-detail" class="detail" aria-live="polite">Tap a bar to see its values</p>
+    <ul class="legend"><li data-kind="solar">Sun</li><li data-kind="battery">Battery</li><li data-kind="grid">Grid</li></ul>
+  </section>
+
+  <section class="card" id="inverter">
+    <h2>Inverter</h2>
+    <dl id="details"></dl>
+  </section>
+</main>
+</body>
+</html>

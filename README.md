@@ -131,6 +131,30 @@ install -m 644 grafana/dashboards.yaml /etc/grafana/provisioning/dashboards/sola
 systemctl restart grafana-server
 ```
 
+## Phone page
+
+`solar_monitor web` serves one page that answers what powers the house right now, followed by the
+day hour by hour. It refreshes every five seconds and can be added to the phone's home screen.
+
+It has no login, so anyone who reaches it can read the values: keep it on the home network or
+behind a VPN. It only reads, and the InfluxDB token stays on the server.
+
+The page always says how old the data is. Green means live over USB, yellow means older than one
+minute (usually the DessMonitor cloud), and red means no connection or older than 30 minutes.
+
+As root, on the host that runs InfluxDB:
+
+```bash
+install -m 600 /opt/solar-home/deploy/web.env.example /etc/solar-home/web.env
+# Edit /etc/solar-home/web.env, then:
+cp /opt/solar-home/deploy/solar-web.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now solar-web.service
+```
+
+It listens on port 8090. Put a reverse proxy with HTTPS in front of it. The Manrope font is
+included under the SIL Open Font License (`web/manrope-OFL.txt`).
+
 ## Alerts
 
 Grafana evaluates the rules in `grafana/alerting/rules.yaml` every minute and sends them to ntfy:

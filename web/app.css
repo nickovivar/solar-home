@@ -1,0 +1,91 @@
+@font-face { font-family: Manrope; src: url("/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
+:root {
+  --ground: #0F1216; --card: #1B2129; --line: #2E3641; --ink: #F3F5F8; --soft: #B4BDC9; --dim: #9AA5B3;
+  --solar: #F5B93F; --house: #6DB3FF; --battery: #BE97F7; --grid: #3CCBA8; --accent: var(--ink);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--ground); -webkit-text-size-adjust: 100%; }
+body { color: var(--ink); font-family: Manrope, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+main {
+  max-width: 430px; margin: 0 auto;
+  padding: calc(18px + env(safe-area-inset-top)) 20px calc(32px + env(safe-area-inset-bottom));
+}
+main[data-state="sun"], main[data-state="sun_battery"], main[data-state="sun_grid"] { --accent: var(--solar); }
+main[data-state="battery"] { --accent: var(--battery); }
+main[data-state="grid"] { --accent: var(--grid); }
+[data-kind="solar"] { --kind: var(--solar); }
+[data-kind="house"] { --kind: var(--house); }
+[data-kind="battery"] { --kind: var(--battery); }
+[data-kind="grid"] { --kind: var(--grid); }
+
+header { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.devices { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--card); }
+.devices button {
+  min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent;
+  color: var(--ink); font: 600 14px Manrope, system-ui, sans-serif; cursor: pointer;
+}
+.devices button[aria-pressed="true"] { background: var(--ink); color: var(--ground); font-weight: 700; }
+button:focus-visible, #chart :focus-visible { outline: 3px solid var(--house); outline-offset: 2px; }
+.freshness { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.dot { width: 8px; height: 8px; border-radius: 4px; background: #7C8796; }
+[data-level="live"] .dot { background: #4ADE80; }
+[data-level="late"] .dot { background: #FBB315; }
+[data-level="down"] .dot { background: #F87171; }
+[data-level="down"] { color: #FCA5A5; }
+
+h1 { font-size: 38px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; text-wrap: balance; }
+#title { margin-top: 28px; color: var(--accent); }
+.subtitle { margin-top: 6px; font-size: 16px; font-weight: 500; color: var(--soft); }
+h2 { font-size: 13px; font-weight: 600; color: var(--soft); }
+.note { font-size: 13px; color: var(--dim); }
+
+.scene { position: relative; margin-top: 22px; }
+.scene svg { display: block; width: 100%; height: auto; }
+.reading h2::before, .legend li::before {
+  content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--kind);
+}
+.power { font-size: 25px; line-height: 1.3; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.power small { margin-left: 3px; font-size: 15px; font-weight: 700; }
+.reading.solar { position: absolute; top: 0; right: 0; text-align: right; }
+.readings { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 10px; margin-top: 16px; }
+
+#sun circle { fill: var(--solar); } #sun path { stroke: var(--solar); stroke-width: 3; stroke-linecap: round; }
+#moon { fill: #CBD3DF; }
+.wall { fill: #1B2129; } .roof { fill: #262E38; } .box { fill: #39424E; } .knob { fill: #E9EDF2; }
+#panels { fill: #313945; } .on#panels { fill: var(--solar); fill-opacity: 0.92; }
+.ground { stroke: #39424E; stroke-width: 2; }
+#pole { fill: none; stroke: #7C8796; stroke-width: 4; stroke-linecap: round; } .on#pole { stroke: var(--grid); }
+#idle-wire { fill: none; stroke: #566171; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
+#cell > rect:first-child { fill: #11151A; stroke: var(--battery); stroke-width: 2.5; } .cap { fill: var(--battery); }
+#window rect { fill: #39424E; } #window.on rect { fill: var(--house); } #window path { stroke: #1B2129; stroke-width: 3; }
+.flow { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 3 9; animation: flow 1s linear infinite; }
+.flow.back { animation-direction: reverse; }
+#flow-grid { stroke: var(--grid); } #flow-solar { stroke: var(--solar); } #flow-battery { stroke: var(--battery); } #flow-house { stroke: var(--house); }
+.off { display: none; }
+@keyframes flow { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+
+.card { margin-top: 24px; padding: 18px; border-radius: 20px; background: var(--card); }
+.card h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#volts { font-size: 14px; font-weight: 600; color: var(--soft); }
+.bar { height: 22px; margin-top: 12px; border-radius: 11px; background: var(--line); overflow: hidden; }
+#bar-fill { width: 0; height: 100%; min-width: 22px; border-radius: 11px; background: var(--battery); }
+#limit { margin-top: 10px; color: var(--soft); }
+.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+.totals p { margin-top: 2px; font-size: 18px; font-weight: 700; }
+
+.day { margin-top: 30px; padding-top: 28px; border-top: 1px solid var(--line); }
+.day h1 { font-size: 30px; }
+.day .row { margin-top: 22px; }
+.day .row h2 { font-size: 15px; font-weight: 700; color: var(--ink); }
+#chart { display: block; width: 100%; height: auto; margin-top: 12px; }
+#chart text { font-size: 12px; font-weight: 600; fill: var(--soft); }
+#chart .scale { stroke: var(--line); } #chart .empty { fill: var(--line); } #chart .hit { fill: transparent; cursor: pointer; }
+#chart .sun { fill: var(--solar); } #chart .battery { fill: var(--battery); } #chart .grid { fill: var(--grid); }
+#chart .dimmed { opacity: 0.4; }
+.detail { min-height: 22px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.legend { display: flex; gap: 18px; margin-top: 10px; padding: 0; list-style: none; font-size: 13px; font-weight: 600; color: #D5DBE3; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 11px 12px; margin-top: 14px; font-size: 15px; }
+dt { color: var(--soft); } dd { font-weight: 700; text-align: right; } dd.hot { color: #FBB315; }
