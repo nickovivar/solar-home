@@ -95,3 +95,15 @@ install -m 640 -g grafana grafana/datasource.yaml.example /etc/grafana/provision
 install -m 644 grafana/dashboards.yaml /etc/grafana/provisioning/dashboards/solar.yaml
 systemctl restart grafana-server
 ```
+
+## Alerts
+
+Grafana evaluates the rules in `grafana/alerting/rules.yaml` every minute and sends them to ntfy:
+low and critical battery voltage, grid outage, overload, and data older than 30 minutes. Battery
+limits use voltage because the reported charge percentage is unreliable. They depend on inverter
+parameter 04, so update them together.
+
+Copy `rules.yaml` and a filled-in `contact-point.yaml.example` to
+`/etc/grafana/provisioning/alerting` (root:grafana, mode 640), then restart Grafana. Give ntfy a
+token that can only write to its topic. To remove a rule, list it under `deleteRules`; deleting
+it from the file is not enough. Alerts cannot leave the house while its internet is down.

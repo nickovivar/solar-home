@@ -1,0 +1,17 @@
+# Replace NTFY_URL (server root), NTFY_TOPIC, NTFY_TOKEN (write-only) and GRAFANA_URL.
+# Install as root:grafana, mode 640. A doubled dollar sign is an escaped one.
+apiVersion: 1
+contactPoints:
+- orgId: 1
+  name: solar-ntfy
+  receivers:
+  - uid: solar-ntfy
+    type: webhook
+    disableResolveMessage: false
+    settings:
+      url: NTFY_URL
+      httpMethod: POST
+      authorization_scheme: Bearer
+      authorization_credentials: NTFY_TOKEN
+      payload:
+        template: '{{ $$a := index .Alerts 0 }}{{ $$title := $$a.Annotations.summary }}{{ $$message := $$a.Annotations.description }}{{ $$priority := 3 }}{{ $$tag := "warning" }}{{ if eq $$a.Labels.severity "critical" }}{{ $$priority = 4 }}{{ $$tag = "rotating_light" }}{{ end }}{{ if eq .Status "resolved" }}{{ $$title = printf "Resolved: %s" $$title }}{{ $$message = "Back to normal." }}{{ $$priority = 2 }}{{ $$tag = "white_check_mark" }}{{ end }}{{ coll.Dict "topic" "NTFY_TOPIC" "title" $$title "message" $$message "priority" $$priority "tags" (coll.Slice $$tag) "click" (printf "GRAFANA_URL/d/%s" $$a.Labels.dashboard) | data.ToJSON }}'

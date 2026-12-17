@@ -1,0 +1,511 @@
+# Voltage limits assume inverter parameter 04 is 47.2 V. Update them when it changes.
+# Two-sample rules ignore short peaks: samples arrive every five minutes.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: solar
+  folder: Solar
+  interval: 1m
+  rules:
+  - uid: solar-nicko-battery-low
+    title: SolarNicko battery below grid switch point
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -25m)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "SolarNicko")
+            |> filter(fn: (r) => r._field == "battery_voltage_v")
+            |> tail(n: 2)
+            |> max()
+            |> group()
+            |> max()
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 46.8
+    annotations:
+      summary: 'SolarNicko: battery low'
+      description: Battery at {{ printf "%.1f" $values.B.Value }} V. The inverter should have switched to the grid at 47.2 V. Check parameter 04, or whether the grid is out.
+    labels:
+      severity: warning
+      dashboard: solar-nicko
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
+  - uid: solar-nicko-battery-critical
+    title: SolarNicko battery critical
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -25m)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "SolarNicko")
+            |> filter(fn: (r) => r._field == "battery_voltage_v")
+            |> tail(n: 2)
+            |> max()
+            |> group()
+            |> max()
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 46.0
+    annotations:
+      summary: 'SolarNicko: battery almost empty'
+      description: Battery at {{ printf "%.1f" $values.B.Value }} V. Reduce the load now; deep discharge damages gel batteries.
+    labels:
+      severity: critical
+      dashboard: solar-nicko
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
+  - uid: solar-nicko-grid-outage
+    title: SolarNicko grid outage
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -25m)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "SolarNicko")
+            |> filter(fn: (r) => r._field == "grid_voltage_v")
+            |> last()
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 90
+    annotations:
+      summary: 'SolarNicko: grid outage'
+      description: Grid voltage is {{ printf "%.0f" $values.B.Value }} V. The house is running on solar or battery.
+    labels:
+      severity: critical
+      dashboard: solar-nicko
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
+  - uid: solar-home-grid-outage
+    title: Solar Home grid outage
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -25m)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "Solar Home")
+            |> filter(fn: (r) => r._field == "grid_voltage_v")
+            |> last()
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 90
+    annotations:
+      summary: 'Solar Home: grid outage'
+      description: Grid voltage is {{ printf "%.0f" $values.B.Value }} V. The house is running on solar or battery.
+    labels:
+      severity: critical
+      dashboard: solar-home
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
+  - uid: solar-nicko-overload
+    title: SolarNicko overload
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -25m)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "SolarNicko")
+            |> filter(fn: (r) => r._field == "load_percent" or r._field == "load_l2_percent")
+            |> tail(n: 2)
+            |> min()
+            |> group()
+            |> max()
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 90
+    annotations:
+      summary: 'SolarNicko: inverter overloaded'
+      description: Load at {{ printf "%.0f" $values.B.Value }}% of capacity in two consecutive samples. Turn something off.
+    labels:
+      severity: critical
+      dashboard: solar-nicko
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
+  - uid: solar-home-overload
+    title: Solar Home overload
+    condition: C
+    for: 0s
+    noDataState: OK
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -25m)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "Solar Home")
+            |> filter(fn: (r) => r._field == "load_percent")
+            |> tail(n: 2)
+            |> min()
+            |> group()
+            |> max()
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 90
+    annotations:
+      summary: 'Solar Home: inverter overloaded'
+      description: Load at {{ printf "%.0f" $values.B.Value }}% of capacity in two consecutive samples. Turn something off.
+    labels:
+      severity: critical
+      dashboard: solar-home
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
+  - uid: solar-nicko-stale
+    title: SolarNicko data is stale
+    condition: C
+    for: 0s
+    noDataState: Alerting
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -7d)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "SolarNicko")
+            |> filter(fn: (r) => r._field == "load_power_w")
+            |> last()
+            |> map(fn: (r) => ({r with _value: float(v: int(v: now()) - int(v: r._time)) / 60000000000.0}))
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 30
+    annotations:
+      summary: 'SolarNicko: no new data'
+      description: Last sample is {{ printf "%.0f" $values.B.Value }} minutes old. DessMonitor, the inverter's Wi-Fi or the collector may be down.
+    labels:
+      severity: warning
+      dashboard: solar-nicko
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
+  - uid: solar-home-stale
+    title: Solar Home data is stale
+    condition: C
+    for: 0s
+    noDataState: Alerting
+    execErrState: KeepLast
+    data:
+    - refId: A
+      datasourceUid: influxdb-solar
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      model:
+        refId: A
+        query: |
+          from(bucket: "solar")
+            |> range(start: -7d)
+            |> filter(fn: (r) => r._measurement == "inverter" and r.device == "Solar Home")
+            |> filter(fn: (r) => r._field == "load_power_w")
+            |> last()
+            |> map(fn: (r) => ({r with _value: float(v: int(v: now()) - int(v: r._time)) / 60000000000.0}))
+            |> map(fn: (r) => ({_time: now(), _value: float(v: r._value)}))
+        intervalMs: 60000
+        maxDataPoints: 1000
+    - refId: B
+      datasourceUid: __expr__
+      model:
+        refId: B
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: reduce
+        expression: A
+        reducer: last
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 30
+    annotations:
+      summary: 'Solar Home: no new data'
+      description: Last sample is {{ printf "%.0f" $values.B.Value }} minutes old. DessMonitor, the inverter's Wi-Fi or the collector may be down.
+    labels:
+      severity: warning
+      dashboard: solar-home
+    notification_settings:
+      receiver: solar-ntfy
+      group_by:
+      - grafana_folder
+      - alertname
+      group_wait: 10s
+      group_interval: 5m
+      repeat_interval: 4h
