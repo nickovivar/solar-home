@@ -11,6 +11,7 @@ from datetime import date
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from . import usb
 from .api import ApiError, Client, Unavailable
 from .collector import Collector
 from .influx import DryRunWriter, WriteError, Writer
@@ -22,7 +23,7 @@ BACKFILL_PAUSE_S = 3
 
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(
-        prog="solar_monitor", description="Read-only DessMonitor collector for InfluxDB."
+        prog="solar_monitor", description="Read-only solar inverter collector for InfluxDB."
     )
     commands = root.add_subparsers(dest="command", required=True)
     collect = commands.add_parser("collect", help="read today and catch up unfinished days")
@@ -33,6 +34,10 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument(
             "--dry-run", action="store_true", help="read and parse, but do not write to InfluxDB"
         )
+    live = commands.add_parser("usb", help="read one inverter over USB every ten seconds")
+    live.add_argument(
+        "--once", action="store_true", help="print one reading and exit, without storing it"
+    )
     return root
 
 
@@ -43,12 +48,36 @@ def required(name: str) -> str:
     return value
 
 
+def run_usb(once: bool) -> int:
+    path = required("USB_PORT")
+    if once:
+        values = usb.Inverter(usb.open_port(path)).read(usb.FAST + usb.SLOW + usb.SETTINGS)
+        for name, value in sorted(values.items()):
+            print(f"{name} {value:g}")
+        return 0 if values else 1
+    # One short attempt: the service keeps the points and tries again later.
+    writer = Writer(
+        required("INFLUX_URL"),
+        required("INFLUX_ORG"),
+        required("INFLUX_BUCKET"),
+        required("INFLUX_TOKEN"),
+        attempts=1,
+        timeout=5,
+    )
+    usb.Service(
+        lambda: usb.open_port(path), usb.Buffer(writer), required("USB_DEVICE_NAME")
+    ).run()
+    return 0
+
+
 def main(argv=None) -> int:
     args = parser().parse_args(argv)
     if args.command == "backfill" and args.first > args.last:
         raise SystemExit("--from must not be after --to")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     log = logging.getLogger("solar_monitor")
+    if args.command == "usb":
+        return run_usb(args.once)
 
     client = Client(
         required("DESS_USER"),

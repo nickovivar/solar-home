@@ -1,7 +1,8 @@
 # solar-home
 
 Collects solar inverter data from DessMonitor and stores it in InfluxDB for Grafana.
-It needs Python 3.11 or newer and no third-party packages.
+It needs Python 3.11 or newer and no third-party packages. One inverter can also be read
+directly [over USB](#live-readings-over-usb).
 
 The collector only reads. The DessMonitor API can also shut an inverter down, so the
 client refuses every action that is not on its read-only list.
@@ -41,6 +42,9 @@ The exit code is 1 when any inverter or day failed.
 - `collector_run`: one point per inverter and run, with `ok`, `sample_age_s`,
   `samples_today`, `missing_columns`, `failed_attempts` and `duration_s`.
 
+- `inverter_live`: one point every ten seconds from the USB reader, tagged with `device`. Shared
+  values use the same field names as `inverter`.
+
 If the login fails there is no `collector_run` point, so alerts must also fire on missing data.
 
 ## DessMonitor API notes
@@ -77,6 +81,37 @@ systemctl start solar-collector.service
 journalctl -u solar-collector.service -n 30
 systemctl enable --now solar-collector.timer
 ```
+
+## Live readings over USB
+
+`solar_monitor usb` reads an SRNE inverter from a computer connected to its USB-B port. Power,
+battery and grid values are stored every ten seconds, temperatures and energy counters every
+minute, and two settings every ten minutes. DessMonitor keeps working and stays as the fallback.
+
+It only implements Modbus function 3 (read), so it cannot change a setting. The register table
+is in `solar_monitor/usb.py`, checked against DessMonitor on an ASF4880U200-H. Grid current is
+not confirmed yet.
+
+| Situation | What happens |
+|---|---|
+| InfluxDB or Wi-Fi is down | Keeps about three days of points in memory, lost on a restart |
+| The USB cable is unplugged | Opens the port again on the next cycle |
+| The clock has not synchronized after a boot | Waits, so no point gets a wrong time |
+| A reply is damaged | Tries three times, then leaves those fields out |
+
+On Debian, as root:
+
+```bash
+apt install python3-serial
+install -d -m 700 /etc/solar-home
+install -m 600 /opt/solar-home/deploy/usb.env.example /etc/solar-home/usb.env
+# Edit /etc/solar-home/usb.env with a token that can only write to the bucket, then:
+cp /opt/solar-home/deploy/solar-usb.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now solar-usb.service
+```
+
+Stop the service before running `python3 -m solar_monitor usb --once`, which prints one reading.
 
 ## Grafana
 

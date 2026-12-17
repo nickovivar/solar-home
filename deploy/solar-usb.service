@@ -1,0 +1,21 @@
+[Unit]
+Description=Read the solar inverter over USB
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/solar-home
+EnvironmentFile=/etc/solar-home/usb.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 -m solar_monitor usb
+Restart=always
+RestartSec=10
+DynamicUser=yes
+SupplementaryGroups=dialout
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
