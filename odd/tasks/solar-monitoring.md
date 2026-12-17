@@ -20,7 +20,7 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - [x] T3 (S2, S3) Deploy the bucket, the write-only token and the five-minute timer. The DessMonitor password change is postponed.
 - [ ] T4 (S1) History loaded from 2026-10-01. Comparison with the app and older history pending.
 - [ ] T5 (S4) One dashboard per inverter in the `Solar` folder (5a1e82b, d363f20, e51e08a, 5cd802b, 196f26d); every query checked against real data. Visual review of the latest fixes pending.
-- [ ] T6 (S5, S6) Grafana alerts to ntfy deployed. The user declined a separate homelab-outage check because the network is already monitored. Backup pending.
+- [x] T6 (S5, S6) Grafana alerts to ntfy deployed. The user declined a separate homelab-outage check because the network is already monitored. Weekly container backup scheduled; the first one was checked for integrity and content, a full restore was not tested.
 - [ ] T7 (S1) Local reading of SolarNicko over USB, read only. Steps 1 to 5 done (6eca6dc, 27e7ea3); step 6 in progress.
   1. User: USB-A to USB-B cable, a 5 V 2.5 A supply for the Raspberry Pi 3B, and its Wi-Fi configured while still wired.
   2. Confirm that the undervoltage flag is clear and Wi-Fi is stable, then move the Pi next to the inverter.
@@ -47,4 +47,4 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-17: Parameter 04 reads 43.6 V, the factory value. The user confirmed on the screen that a higher value does not stay saved. Cause unknown; the manual documents no dependency on the alarm voltage.
 - 2026-12-17: Dashboard refresh is 10 s; all its queries together take about 1 s. Grid current registers and the machine state on grid are still unconfirmed.
 - 2026-12-17: Phone page deployed and checked with live data from both inverters. Solar Home shows its measured grid power; its data comes from the cloud and is minutes old. A remaining-battery-time estimate was left out until several nights are recorded over USB.
-- Next: find out why parameter 04 reverts, confirm the grid registers while on grid, then the weekly backup (S6).
+- Next: find out why parameter 04 reverts, then confirm the grid registers while on grid.
