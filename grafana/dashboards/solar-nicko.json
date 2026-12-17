@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 6,
+  "version": 7,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -508,7 +508,7 @@
     {
       "type": "timeseries",
       "title": "Live power",
-      "description": "Last hour, read over USB every 10 s. Battery: positive is supplying, negative is charging. Not available while USB is disconnected.",
+      "description": "Last hour, read over USB every 10 s. Battery: positive is supplying, negative is charging. Grid: calculated, equal to the load while the inverter is not running from solar or battery, zero otherwise. Not available while USB is disconnected.",
       "targets": [
         {
           "refId": "A",
@@ -525,6 +525,14 @@
             "uid": "influxdb-solar"
           },
           "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _field: \"battery_power_w\", _value: r.battery_voltage_v * r.battery_current_a}))\n  |> group(columns: [\"_field\"])"
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"machine_state\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.machine_state)\n  |> map(fn: (r) => ({_time: r._time, _field: \"grid_estimated_w\", _value: if r.machine_state != 3.0 and r.load_power_w > 0.0 then r.load_power_w else 0.0}))\n  |> group(columns: [\"_field\"])"
         }
       ],
       "fieldConfig": {
@@ -603,6 +611,35 @@
               {
                 "id": "custom.fillOpacity",
                 "value": 20
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*grid_estimated_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grid (calculated)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              },
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    8,
+                    8
+                  ]
+                }
               }
             ]
           }
