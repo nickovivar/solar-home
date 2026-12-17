@@ -21,6 +21,13 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - [ ] T4 (S1) History loaded from 2026-10-01. Comparison with the app and older history pending.
 - [ ] T5 (S4) One dashboard per inverter in the `Solar` folder (5a1e82b, d363f20, e51e08a, 5cd802b, 196f26d); every query checked against real data. Visual review of the latest fixes pending.
 - [ ] T6 (S5, S6) Alerts and backup. After the data is validated.
+- [ ] T7 (S1) Local reading of SolarNicko over USB. On hold until the cable and Wi-Fi are ready. Read only.
+  1. User: USB-A to USB-B cable, a 5 V 2.5 A supply for the Raspberry Pi 3B, and its Wi-Fi configured while still wired.
+  2. Confirm that the undervoltage flag is clear and Wi-Fi is stable, then move the Pi next to the inverter.
+  3. Confirm that the inverter has the USB-B port and that the Pi detects it as a serial port.
+  4. Get the SRNE register table for the exact model. Read battery voltage alone and compare it with the inverter screen.
+  5. Read the remaining values every 5 to 10 seconds, with a local buffer for network outages.
+  6. Compare with DessMonitor for several days; keep DessMonitor as the fallback.
 
 ## Log
 
@@ -31,3 +38,4 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-16: Battery power is voltage times current. It matches load minus solar plus about 60 W of inverter consumption.
 - 2026-12-16: User review found a text panel showing "No data" and daily bars hiding each other; both fixed.
 - 2026-12-16: Loaded 2026-10-01 to 2026-12-08: 69 days per inverter, no errors. DessMonitor has fewer samples on 2026-10-01, 10-04 to 10-09 and 11-02.
+- 2026-12-16: The ASF split-phase manual (V2.9, sibling model) documents a USB-B port that reads and changes parameters. The protocol and register table are not confirmed yet.
