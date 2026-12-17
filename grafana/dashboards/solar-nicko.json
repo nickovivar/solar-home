@@ -5,14 +5,14 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 5,
+  "version": 6,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
     "from": "now-24h",
     "to": "now"
   },
-  "refresh": "1m",
+  "refresh": "10s",
   "templating": {
     "list": [
       {
@@ -85,7 +85,7 @@
     {
       "type": "stat",
       "title": "Solar",
-      "description": "",
+      "description": "Read over USB every 10 s; DessMonitor is used when USB data is older than 15 minutes.",
       "targets": [
         {
           "refId": "A",
@@ -93,7 +93,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"pv_power_w\")\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          "query": "live = from(bucket: \"solar\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\" and r._field == \"pv_power_w\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])\n\ncloud = from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"pv_power_w\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])\n\nunion(tables: [live, cloud])\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "fieldConfig": {
@@ -143,7 +143,7 @@
     {
       "type": "stat",
       "title": "Load",
-      "description": "",
+      "description": "Read over USB every 10 s; DessMonitor is used when USB data is older than 15 minutes.",
       "targets": [
         {
           "refId": "A",
@@ -151,7 +151,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"load_power_w\")\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          "query": "live = from(bucket: \"solar\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\" and r._field == \"load_power_w\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])\n\ncloud = from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"load_power_w\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])\n\nunion(tables: [live, cloud])\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "fieldConfig": {
@@ -201,7 +201,7 @@
     {
       "type": "stat",
       "title": "Grid (calculated)",
-      "description": "Calculated: equal to the load while the inverter is on mains, zero otherwise. The inverter does not report grid power. Grid energy used to charge the battery is not included.",
+      "description": "Calculated: equal to the load while the inverter is on mains, zero otherwise. The inverter does not report grid power. Grid energy used to charge the battery is not included. Read over USB every 10 s; DessMonitor is used when USB data is older than 15 minutes.",
       "targets": [
         {
           "refId": "A",
@@ -209,7 +209,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"operating_mode\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.operating_mode)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"grid_estimated_w\", _value: if r.operating_mode == \"mains\" then r.load_power_w else 0.0}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          "query": "live = from(bucket: \"solar\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"machine_state\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.machine_state)\n  |> map(fn: (r) => ({_time: r._time, _value: if r.machine_state != 3.0 and r.load_power_w > 0.0 then r.load_power_w else 0.0}))\n\ncloud = from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"operating_mode\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_power_w and exists r.operating_mode)\n  |> map(fn: (r) => ({_time: r._time, _value: if r.operating_mode == \"mains\" then r.load_power_w else 0.0}))\n\nunion(tables: [live, cloud])\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "fieldConfig": {
@@ -259,7 +259,7 @@
     {
       "type": "stat",
       "title": "Battery",
-      "description": "Battery voltage times battery current, both measured. Positive: the battery is supplying power. Negative: it is charging.",
+      "description": "Battery voltage times battery current, both measured. Positive: the battery is supplying power. Negative: it is charging. Read over USB every 10 s; DessMonitor is used when USB data is older than 15 minutes.",
       "targets": [
         {
           "refId": "A",
@@ -267,7 +267,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"battery_power_w\", _value: r.battery_voltage_v * r.battery_current_a}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          "query": "live = from(bucket: \"solar\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _value: r.battery_voltage_v * r.battery_current_a}))\n\ncloud = from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _value: r.battery_voltage_v * r.battery_current_a}))\n\nunion(tables: [live, cloud])\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "fieldConfig": {
@@ -317,7 +317,7 @@
     {
       "type": "stat",
       "title": "Battery charge",
-      "description": "Reported by the inverter. Treat it as a rough guide: it can jump within minutes. Battery voltage is more reliable.",
+      "description": "Reported by the inverter. Treat it as a rough guide: it can jump within minutes. Battery voltage is more reliable. Read over USB every 10 s; DessMonitor is used when USB data is older than 15 minutes.",
       "targets": [
         {
           "refId": "A",
@@ -325,7 +325,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"battery_soc_percent\")\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          "query": "live = from(bucket: \"solar\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\" and r._field == \"battery_soc_percent\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])\n\ncloud = from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"battery_soc_percent\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\"])\n\nunion(tables: [live, cloud])\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "fieldConfig": {
@@ -383,7 +383,7 @@
     {
       "type": "stat",
       "title": "Power source",
-      "description": "What feeds the house. Grid: the inverter passes the grid through, and any solar charges the battery. Solar + Battery: the battery adds more than 50 W to the solar power. Below 20 W, solar counts as off.",
+      "description": "What feeds the house. Grid: the inverter passes the grid through, and any solar charges the battery. Solar + Battery: the battery adds more than 50 W to the solar power. Below 20 W, solar counts as off. Read over USB every 10 s; DessMonitor is used when USB data is older than 15 minutes.",
       "targets": [
         {
           "refId": "A",
@@ -391,7 +391,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"operating_mode\" or r._field == \"pv_power_w\" or r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.operating_mode and exists r.pv_power_w and exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"power_source\", _value: if r.operating_mode == \"mains\" then \"Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else if r.battery_voltage_v * r.battery_current_a > 50.0 then \"Solar + Battery\" else \"Solar\"}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          "query": "live = from(bucket: \"solar\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\" or r._field == \"machine_state\" or r._field == \"load_power_w\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.pv_power_w and exists r.battery_voltage_v and exists r.battery_current_a and exists r.machine_state and exists r.load_power_w)\n  |> map(fn: (r) => ({_time: r._time, _value: if r.machine_state != 3.0 and r.load_power_w > 0.0 then \"Grid\" else if r.machine_state != 3.0 then \"Off\" else if r.pv_power_w < 20.0 then \"Battery\" else if r.battery_voltage_v * r.battery_current_a > 50.0 then \"Solar + Battery\" else \"Solar\"}))\n\ncloud = from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\" or r._field == \"operating_mode\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.pv_power_w and exists r.battery_voltage_v and exists r.battery_current_a and exists r.operating_mode)\n  |> map(fn: (r) => ({_time: r._time, _value: if r.operating_mode == \"mains\" then \"Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else if r.battery_voltage_v * r.battery_current_a > 50.0 then \"Solar + Battery\" else \"Solar\"}))\n\nunion(tables: [live, cloud])\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])"
         }
       ],
       "fieldConfig": {
@@ -441,7 +441,7 @@
     {
       "type": "stat",
       "title": "Data age",
-      "description": "Time since the last sample. Yellow after 15 minutes, red after 30.",
+      "description": "Age of the newest reading from either source. About 10 s with USB; several minutes means that only DessMonitor is working.",
       "targets": [
         {
           "refId": "A",
@@ -449,7 +449,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\" and r._field == \"pv_power_w\")\n  |> last()\n  |> map(fn: (r) => ({_value: float(v: uint(v: now()) - uint(v: r._time)) / 1000000000.0}))"
+          "query": "from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => (r._measurement == \"inverter\" or r._measurement == \"inverter_live\") and r.device == \"SolarNicko\" and r._field == \"pv_power_w\")\n  |> last()\n  |> group()\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> map(fn: (r) => ({_value: float(v: uint(v: now()) - uint(v: r._time)) / 1000000000.0}))"
         }
       ],
       "fieldConfig": {
@@ -499,6 +499,440 @@
         "y": 0,
         "w": 4,
         "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Live power",
+      "description": "Last hour, read over USB every 10 s. Battery: positive is supplying, negative is charging. Not available while USB is disconnected.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"load_power_w\")\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _field: \"battery_power_w\", _value: r.battery_voltage_v * r.battery_current_a}))\n  |> group(columns: [\"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 60000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*pv_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Solar"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Load"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery (+ supplying, − charging)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b56be0"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 40,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 16,
+        "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      },
+      "timeFrom": "1h"
+    },
+    {
+      "type": "stat",
+      "title": "Temperatures",
+      "description": "Heat sinks and transformer, read every minute. The manual protects both heat sinks at 90 °C; orange starts at 70 and red at 85. It gives no limit for the transformer.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_temperature_c\" or r._field == \"inverter_temperature_c\" or r._field == \"transformer_temperature_c\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*pv_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Solar stage"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*inverter_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Inverter stage"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "text",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 85
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*transformer_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Transformer"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "vertical"
+      },
+      "id": 41,
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 3
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "House lines",
+      "description": "Consumption of each 120 V line.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_l1_power_w\" or r._field == \"load_l2_power_w\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_l1_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Line 1"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_l2_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Line 2"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "vertical"
+      },
+      "id": 42,
+      "gridPos": {
+        "x": 16,
+        "y": 7,
+        "w": 8,
+        "h": 3
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Battery limits set in the inverter",
+      "description": "Settings read from the inverter every 10 minutes. Change them on its screen.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"setting_battery_to_grid_v\" or r._field == \"setting_grid_to_battery_v\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*setting_battery_to_grid_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "To grid below (04)"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*setting_grid_to_battery_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Back to battery above (05)"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value_and_name",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "vertical"
+      },
+      "id": 43,
+      "gridPos": {
+        "x": 16,
+        "y": 10,
+        "w": 8,
+        "h": 3
       },
       "datasource": {
         "type": "influxdb",
@@ -628,7 +1062,7 @@
             "properties": [
               {
                 "id": "displayName",
-                "value": "Battery (+ supplying, \u2212 charging)"
+                "value": "Battery (+ supplying, − charging)"
               },
               {
                 "id": "color",
@@ -660,7 +1094,7 @@
       "id": 6,
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 13,
         "w": 24,
         "h": 9
       },
@@ -719,7 +1153,7 @@
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 22,
         "w": 4,
         "h": 4
       },
@@ -778,7 +1212,7 @@
       "id": 31,
       "gridPos": {
         "x": 4,
-        "y": 13,
+        "y": 22,
         "w": 4,
         "h": 4
       },
@@ -837,7 +1271,7 @@
       "id": 32,
       "gridPos": {
         "x": 8,
-        "y": 13,
+        "y": 22,
         "w": 4,
         "h": 4
       },
@@ -896,7 +1330,7 @@
       "id": 33,
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 22,
         "w": 4,
         "h": 4
       },
@@ -955,7 +1389,7 @@
       "id": 34,
       "gridPos": {
         "x": 16,
-        "y": 13,
+        "y": 22,
         "w": 4,
         "h": 4
       },
@@ -1014,7 +1448,7 @@
       "id": 35,
       "gridPos": {
         "x": 20,
-        "y": 13,
+        "y": 22,
         "w": 4,
         "h": 4
       },
@@ -1123,7 +1557,7 @@
       "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 17,
+        "y": 26,
         "w": 12,
         "h": 9
       },
@@ -1201,7 +1635,7 @@
       "id": 10,
       "gridPos": {
         "x": 12,
-        "y": 17,
+        "y": 26,
         "w": 12,
         "h": 9
       },
@@ -1296,7 +1730,7 @@
       "id": 7,
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 35,
         "w": 12,
         "h": 8
       },
@@ -1373,8 +1807,123 @@
       "id": 8,
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 35,
         "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Temperatures",
+      "description": "DessMonitor history, one sample about every five minutes. The manual protects both heat sinks at 90 °C.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"pv_temperature_c\" or r._field == \"inverter_temperature_c\" or r._field == \"transformer_temperature_c\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 900000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*pv_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Solar stage"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*inverter_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Inverter stage"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*transformer_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Transformer"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b56be0"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 44,
+      "gridPos": {
+        "x": 0,
+        "y": 43,
+        "w": 24,
         "h": 8
       },
       "datasource": {
@@ -1454,7 +2003,7 @@
       "id": 9,
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 51,
         "w": 24,
         "h": 5
       },
@@ -1532,7 +2081,7 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 56,
         "w": 24,
         "h": 6
       },
@@ -1610,7 +2159,7 @@
       "id": 11,
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 62,
         "w": 24,
         "h": 6
       },
