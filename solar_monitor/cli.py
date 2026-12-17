@@ -16,7 +16,7 @@ from .api import ApiError, Client, Unavailable
 from .collector import Collector
 from .influx import DryRunWriter, WriteError, Writer
 
-# Keeps one slow run from overlapping the next five-minute slot.
+# Ends a slow run before the next full one; systemd skips the runs in between.
 RUN_DEADLINE_S = 240
 BACKFILL_PAUSE_S = 3
 
@@ -117,7 +117,8 @@ def main(argv=None) -> int:
         # Progress must only advance when points were really stored.
         state_path = state_path.with_name("dry-run.json")
     zone = ZoneInfo(os.environ.get("DEVICE_TIMEZONE", "America/Guayaquil"))
-    collector = Collector(client, writer, state_path, zone)
+    fast = [name.strip() for name in os.environ.get("FAST_DEVICES", "").split(",") if name.strip()]
+    collector = Collector(client, writer, state_path, zone, fast=fast)
     try:
         if args.command == "collect":
             results = collector.collect()

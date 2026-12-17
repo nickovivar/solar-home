@@ -20,6 +20,11 @@ SETTLE_HOUR = 6
 INITIAL_DAYS = 7
 PENDING_PER_RUN = 3
 SESSION_MARGIN = 3600
+# With fast devices, the rest and the unfinished days wait for a full run. The
+# margin below five minutes absorbs the timer's jitter.
+FULL_EVERY_S = 290
+# A fast run stores only these last seconds of the day; a full run stores it all.
+RECENT_S = 3600
 DEVICE_ERRORS = (ApiError, Unavailable, UnknownDevice, WriteError, ValueError, KeyError)
 
 
@@ -34,7 +39,9 @@ class Result:
 
 
 class Collector:
-    def __init__(self, client: Client, writer, state_path: Path, zone: ZoneInfo, now=None):
+    def __init__(
+        self, client: Client, writer, state_path: Path, zone: ZoneInfo, now=None, fast=()
+    ):
         self._client = client
         self._writer = writer
         self._path = state_path
@@ -43,14 +50,21 @@ class Collector:
         self._state = state.load(state_path)
         self._session: Session | None = None
         self._cached = False
+        self._fast = frozenset(fast)
 
     def collect(self) -> list[Result]:
-        """Read today for every device first, then catch up unfinished days."""
+        """Read today for every device first, then catch up unfinished days.
+
+        With fast devices, the runs between two full ones read only those.
+        """
         started = self._now()
         today = started.date()
         devices = self._open_session().devices
-        results = [self._collect_day(device, today) for device in devices]
-        for device in devices:
+        full = self._is_full_run(started)
+        if not full:
+            devices = tuple(device for device in devices if device.alias in self._fast)
+        results = [self._collect_day(device, today, recent=not full) for device in devices]
+        for device in devices if full else ():
             for day in self._pending_days(device, today)[:PENDING_PER_RUN]:
                 result = self._collect_day(device, day)
                 results.append(result)
@@ -102,15 +116,27 @@ class Collector:
             self._open_session(force=True)
             return self._client.day(self._session, device, day)
 
-    def _collect_day(self, device: Device, day: date) -> Result:
+    def _is_full_run(self, started: datetime) -> bool:
+        if not self._fast:
+            return True
+        if 0 <= started.timestamp() - self._state.get("full_run", 0) < FULL_EVERY_S:
+            return False
+        self._state["full_run"] = int(started.timestamp())
+        state.save(self._path, self._state)
+        return True
+
+    def _collect_day(self, device: Device, day: date, recent: bool = False) -> Result:
         text = day.isoformat()
         result = Result(device, text)
         try:
             parsed = parse_day(self._fetch(device, text), device, text, self._zone)
             tags = {"device": device.alias, "sn": device.sn}
-            self._writer.write(
-                [to_line("inverter", tags, s.fields, s.timestamp) for s in parsed.samples]
-            )
+            samples = parsed.samples
+            if recent and samples:
+                samples = [
+                    s for s in samples if s.timestamp >= samples[-1].timestamp - RECENT_S
+                ]
+            self._writer.write([to_line("inverter", tags, s.fields, s.timestamp) for s in samples])
         except DEVICE_ERRORS as error:
             result.error = f"{type(error).__name__}: {error}"
             return result

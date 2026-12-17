@@ -1,9 +1,9 @@
 [Unit]
-Description=Run the solar collector every five minutes
+Description=Run the solar collector every minute
 
 [Timer]
-# With the one-minute DessMonitor plan, change this to *:*:00
-OnCalendar=*:0/5
+# FAST_DEVICES in collector.env decides which inverters are read on every run.
+OnCalendar=*:*:00
 AccuracySec=5s
 Persistent=true
 

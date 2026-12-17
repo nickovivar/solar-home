@@ -51,6 +51,7 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-17: Correction: the rest was mainly one large load on a bypass, because at full power it took the inverter to 104% of capacity. At reduced power the inverter ran at 52 to 58% per line. It has not been seen yet with solar and battery first.
 - 2026-12-17: At the user's request, one manual write tried to set parameter 04 (register 0xE01B) to 47.2 V. The inverter refused it with exception 0x0B, "permission denied" in SRNE protocol 1.96, and nothing changed. Register 0x0211 reads 0, "users have not entered password"; the battery type is gel. No password was tried. The USB reader stays read only.
 - 2026-12-17: The same document gives machine state 2 as grid and 3 as inverter for split-phase models, and 0x0214 as grid current. Still to be seen on real grid.
-- 2026-12-17: Days under the former one-minute DessMonitor plan return about 1,700 samples through the API, against about 300 without it. If the plan is bought again, change `solar-collector.timer` to one minute.
+- 2026-12-17: Days under the former one-minute DessMonitor plan return about 1,700 samples through the API, against about 300 without it.
+- 2026-12-17: The plan is active again for Solar Home (a sample every 50 to 60 seconds since 14:16). The timer runs every minute, with SolarNicko still read every five. Its overload alert now needs more than five minutes above the limit, as before the change.
 - Decided: parameter 04 stays at 43.6 V and the user checks the battery daily. No fast-discharge alert for now.
 - Next: confirm the grid registers while on grid, and compare USB with DessMonitor over several days (T7 step 6).

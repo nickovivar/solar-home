@@ -111,6 +111,45 @@ class CollectorTest(unittest.TestCase):
         self.assertTrue(points)
         self.assertTrue(all("device=SolarNicko" in line for line in points))
 
+    def run_fast(self, text):
+        now = datetime.fromisoformat(text).replace(tzinfo=ZONE)
+        collector = Collector(
+            self.client, self.writer, self.path, ZONE, lambda: now, fast=("Solar Home",)
+        )
+        self.client.calls.clear()
+        self.writer.lines.clear()
+        return collector.collect()
+
+    def test_fast_devices_are_read_every_run_and_the_rest_every_five_minutes(self):
+        self.client.devices = (HOME, NICKO)
+        state.save(self.path, {"finished": {"S1": "2026-12-14", "S2": "2026-12-14"}})
+        today, yesterday = "2026-12-16", "2026-12-15"
+        everything = [("S1", today), ("S2", today), ("S1", yesterday), ("S2", yesterday)]
+        self.run_fast("2026-12-16T03:00:02")
+        self.assertEqual(self.client.calls, everything)
+        for minute in (1, 2, 3, 4):
+            self.run_fast(f"2026-12-16T03:0{minute}:00")
+            self.assertEqual(self.client.calls, [("S1", today)])
+            health = [line for line in self.writer.lines if line.startswith("collector_run")]
+            self.assertEqual(len(health), 1)
+            self.assertIn("Solar\\ Home", health[0])
+        self.run_fast("2026-12-16T03:05:00")
+        self.assertEqual(self.client.calls, everything)
+
+    def test_fast_runs_store_only_the_last_hour(self):
+        def day(session, device, text):
+            rows = [{"field": [f"{text} {hour:02}:30:00", "5"]} for hour in range(12)]
+            return {"title": [{"title": "Timestamp"}, {"title": "PV Power"}], "row": rows}
+
+        self.client.day = day
+        self.set_finished("2026-12-15")
+        stored = lambda: sum(line.startswith("inverter") for line in self.writer.lines)
+        self.run_fast("2026-12-16T11:35:00")
+        self.assertEqual(stored(), 12)
+        results = self.run_fast("2026-12-16T11:36:00")
+        self.assertEqual(stored(), 2)
+        self.assertEqual(results[0].samples, 12)
+
     def test_session_is_cached_and_renewed_once_on_api_error(self):
         self.set_finished("2026-12-15")
         self.run_at("2026-12-16T12:00:00")

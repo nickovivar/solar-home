@@ -82,6 +82,10 @@ journalctl -u solar-collector.service -n 30
 systemctl enable --now solar-collector.timer
 ```
 
+The timer runs every minute. List the inverters that have the one-minute DessMonitor plan in
+`FAST_DEVICES`: they are read on every run, and the rest every five minutes. Each request returns
+the whole day, so this keeps the load on DessMonitor low.
+
 ## Live readings over USB
 
 `solar_monitor usb` reads an SRNE inverter from a computer connected to its USB-B port. Power,
@@ -159,8 +163,9 @@ day hour by hour. It refreshes every five seconds and can be added to the phone'
 It has no login, so anyone who reaches it can read the values: keep it on the home network or
 behind a VPN. It only reads, and the InfluxDB token stays on the server.
 
-The page always says how old the data is. Green means live over USB, yellow means older than one
-minute (usually the DessMonitor cloud), and red means no connection or older than 30 minutes.
+The page always says how old the data is. Green means recent: under one minute over
+USB, or under five minutes from the DessMonitor cloud. Yellow means older than that, and red
+means no connection or older than 30 minutes.
 
 As root, on the host that runs InfluxDB:
 

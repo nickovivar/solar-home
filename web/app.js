@@ -2,7 +2,7 @@
 
 const NOW_MS = 5000;
 const DAY_MS = 60000;
-const LATE_S = 60;
+const LATE_S = { usb: 60, cloud: 300 };
 const DOWN_S = 1800;
 const HOT_C = 70;
 const RESTING_W = 50;
@@ -195,7 +195,7 @@ function showAge() {
     return;
   }
   const age = reading.value.age_s + Math.round((Date.now() - reading.at) / 1000);
-  const level = failed || age >= DOWN_S ? "down" : age >= LATE_S ? "late" : "live";
+  const level = failed || age >= DOWN_S ? "down" : age >= LATE_S[reading.value.source] ? "late" : "live";
   $("freshness").dataset.level = level;
   const source = failed ? "Offline" : reading.value.source === "cloud" ? "Cloud" : level === "live" ? "Live" : "Late";
   setText("age", `${source}, ${ago(age)}`);

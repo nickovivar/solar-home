@@ -340,6 +340,7 @@ groups:
             |> range(start: -25m)
             |> filter(fn: (r) => r._measurement == "inverter" and r.device == "Solar Home")
             |> filter(fn: (r) => r._field == "load_percent")
+            |> aggregateWindow(every: 5m, fn: min, createEmpty: false)
             |> tail(n: 2)
             |> min()
             |> group()
@@ -373,7 +374,7 @@ groups:
             - 90
     annotations:
       summary: 'Solar Home: inverter overloaded'
-      description: Load at {{ printf "%.0f" $values.B.Value }}% of capacity in two consecutive samples. Turn something off.
+      description: Load at {{ printf "%.0f" $values.B.Value }}% of capacity for more than five minutes. Turn something off.
     labels:
       severity: critical
       dashboard: solar-home
