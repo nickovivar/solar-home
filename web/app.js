@@ -70,6 +70,7 @@ function show(now) {
   const supplying = now.battery_w > RESTING_W;
   const fromGrid = now.grid_w > 0;
   setText("grid-note", fromGrid ? "Supplying" : "Not in use");
+  setText("solar-note", sunny ? "Producing" : "No sun");
   setText("battery-note", charging ? "Charging" : supplying ? "Supplying" : "Resting");
 
   toggle("sun", sunny);
@@ -244,7 +245,7 @@ function choose(name) {
   $("chart").replaceChildren();
   setText("bar-detail", "Tap a bar to see its values");
   for (const id of ["solar", "grid", "battery", "house", "volts", "solar-day", "house-day", "grid-day"]) setText(id, "\u2013");
-  for (const id of ["grid-note", "battery-note", "limit"]) setText(id, "\u00a0");
+  for (const id of ["grid-note", "battery-note", "solar-note", "limit"]) setText(id, "\u00a0");
   setText("charge", "Battery");
   for (const id of ["panels", "pole", "window"]) $(id).classList.remove("on");
   setText("day-title", "Today");

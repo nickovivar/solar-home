@@ -40,15 +40,14 @@ h1 { font-size: 38px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03e
 h2 { font-size: 13px; font-weight: 600; color: var(--soft); }
 .note { font-size: 13px; color: var(--dim); }
 
-.scene { position: relative; margin-top: 22px; }
+.scene { margin-top: 22px; }
 .scene svg { display: block; width: 100%; height: auto; }
 .reading h2::before, .legend li::before {
   content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 3px; background: var(--kind);
 }
-.power { font-size: 25px; line-height: 1.3; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
-.power small { margin-left: 3px; font-size: 15px; font-weight: 700; }
-.reading.solar { position: absolute; top: 0; right: 0; text-align: right; }
-.readings { display: grid; grid-template-columns: 1fr 1.25fr 1fr; gap: 10px; margin-top: 16px; }
+.power { font-size: 22px; line-height: 1.3; font-weight: 800; letter-spacing: -0.02em; white-space: nowrap; }
+.power small { margin-left: 2px; font-size: 13px; font-weight: 700; }
+.readings { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; margin-top: 16px; }
 
 #sun circle { fill: var(--solar); } #sun path { stroke: var(--solar); stroke-width: 3; stroke-linecap: round; }
 #moon { fill: #CBD3DF; }
