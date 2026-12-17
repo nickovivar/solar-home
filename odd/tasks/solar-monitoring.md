@@ -40,3 +40,5 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-16: Loaded 2026-10-01 to 2026-12-08: 69 days per inverter, no errors. DessMonitor has fewer samples on 2026-10-01, 10-04 to 10-09 and 11-02.
 - 2026-12-16: The ASF split-phase manual (V2.9, sibling model) documents a USB-B port that reads and changes parameters. The protocol and register table are not confirmed yet.
 - 2026-12-16: Alert limits were tested against history since 2026-10-01. Requiring two consecutive samples cut overload episodes above 90% from 47 to 11. A test alert reached ntfy.
+- 2026-12-16: The user confirmed phone notifications at both priorities with the phone locked. No alert fires in the history at the 47.2 V switch point; the first real night check is pending.
+- Next: review the first night with parameter 04 at 47.2 V, then the weekly backup (S6).
