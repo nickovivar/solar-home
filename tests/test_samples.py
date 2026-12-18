@@ -41,6 +41,18 @@ class ParseDayTest(unittest.TestCase):
             parse_day(home, HOME, "2026-12-16", ZONE).samples[0].fields["operating_mode"], "mains"
         )
 
+    def test_battery_current_is_negative_while_charging_on_every_model(self):
+        # Devcode 2376 reports charging as positive; devcode 2548 already uses the stored sign.
+        home = payload(["Timestamp", "Battery Current"],
+                       ["2026-12-18 11:20:00", "48.3"], ["2026-12-18 11:21:00", "0.0"])
+        nicko = payload(["Timestamp", "Battery current"], ["2026-12-18 11:20:00", "-16.1"])
+        samples = parse_day(home, HOME, "2026-12-18", ZONE).samples
+        self.assertEqual([s.fields["battery_current_a"] for s in samples], [-48.3, 0.0])
+        self.assertEqual(to_line("inverter", {}, samples[1].fields, 1), "inverter battery_current_a=0.0 1")
+        self.assertEqual(
+            parse_day(nicko, NICKO, "2026-12-18", ZONE).samples[0].fields["battery_current_a"], -16.1
+        )
+
     def test_rows_are_sorted_deduplicated_and_limited_to_the_day(self):
         data = payload(
             ["Timestamp", "PV Power"],

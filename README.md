@@ -62,7 +62,8 @@ Behavior observed in December 2026:
   inverters, and it omitted the total load power of one of them.
 - The battery Wh totals of devcode 2548 are ampere-hours times the present voltage. They
   go down as well as up, so only the Ah counters are stored.
-- `battery_current_a` is negative while charging on devcode 2548.
+- Battery current: devcode 2548 reports it negative while charging, devcode 2376 positive.
+  `battery_current_a` is stored negative while charging for both.
 
 A new inverter model needs a column mapping in `solar_monitor/mapping.py`.
 

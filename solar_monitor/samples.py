@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
 from .api import Device
-from .mapping import BY_DEVCODE, OPERATING_MODES, TEXT_FIELDS
+from .mapping import BY_DEVCODE, INVERTED, OPERATING_MODES, TEXT_FIELDS
 
 
 class UnknownDevice(Exception):
@@ -40,6 +40,7 @@ def parse_day(payload: dict, device: Device, day: str, zone: ZoneInfo) -> Parsed
     if "Timestamp" not in titles:
         raise ValueError("payload has no Timestamp column")
     time_index = titles.index("Timestamp")
+    inverted = INVERTED.get(device.devcode, frozenset())
     # Some titles repeat; index() keeps the first, as the portal does.
     columns = {
         name: titles.index(title) for title, name in mapping.items() if title in titles
@@ -54,6 +55,8 @@ def parse_day(payload: dict, device: Device, day: str, zone: ZoneInfo) -> Parsed
         fields = {}
         for name, index in columns.items():
             value = convert(name, values[index])
+            if value is not None and name in inverted:
+                value = -value or 0.0  # no negative zero
             if value is not None:
                 fields[name] = value
         if fields:

@@ -80,6 +80,10 @@ SINGLE_PHASE = {
 
 BY_DEVCODE = {2548: SRNE_SPLIT_PHASE, 2376: SINGLE_PHASE}
 
+# Stored battery_current_a is negative while charging on every model. These models
+# report the opposite sign, so their values are inverted when parsed.
+INVERTED = {2376: frozenset({"battery_current_a"})}
+
 TEXT_FIELDS = frozenset(
     {"operating_mode", "battery_type", "output_priority", "charger_priority"}
 )
