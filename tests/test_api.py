@@ -103,6 +103,26 @@ class ClientTest(unittest.TestCase):
             self.client()._call("ctrlDevice", [], "", None)
         self.assertEqual(FakeConnection.opened, 0)
 
+    def test_battery_level_comes_from_the_live_view(self):
+        FakeConnection.script = [LOGIN, DEVICES]
+        client = self.client()
+        session = client.login()
+        status = [
+            {"par": "battery_active_power", "val": "0.0000", "unit": "kW"},
+            {"par": "bt_battery_capacity", "val": "64.0000", "unit": "%"},
+        ]
+        broken = [{"par": "bt_battery_capacity", "val": "-"}]
+        FakeConnection.script = [
+            {"err": 0, "dat": {"bt_status": status}},
+            {"err": 0, "dat": {"bt_status": broken}},
+            {"err": 0, "dat": {}},
+        ]
+        device = session.devices[0]
+        self.assertEqual(client.battery_level(session, device), 64.0)
+        self.assertIn("action=webQueryDeviceEnergyFlowEs", FakeConnection.paths[-1])
+        self.assertIsNone(client.battery_level(session, device))
+        self.assertIsNone(client.battery_level(session, device))
+
     def test_no_record_is_an_empty_day_and_other_errors_surface(self):
         FakeConnection.script = [LOGIN, DEVICES]
         client = self.client()

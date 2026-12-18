@@ -45,6 +45,10 @@ The exit code is 1 when any inverter or day failed.
 - `inverter_live`: one point every ten seconds from the USB reader, tagged with `device`. Shared
   values use the same field names as `inverter`.
 
+Devcode 2376 has no charge level in its day data. Each run stores the live view's level as
+`battery_soc_percent`, timed at the start of the run. Without a link to the battery's BMS the
+inverter estimates that level from the battery voltage, so it reads high while charging.
+
 If the login fails there is no `collector_run` point, so alerts must also fire on missing data.
 
 ## DessMonitor API notes
@@ -53,7 +57,8 @@ If the login fails there is no `collector_run` point, so alerts must also fire o
 |---|---|
 | `authSource` | Log in; returns the token, secret and lifetime |
 | `webQueryDeviceEs` | List inverters |
-| `queryDeviceDataOneDay` | Every sample of one day, the only data source used here |
+| `queryDeviceDataOneDay` | Every sample of one day, the main data source |
+| `webQueryDeviceEnergyFlowEs` | Live view; only its battery level is used, for devcode 2376 |
 
 Behavior observed in December 2026:
 

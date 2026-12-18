@@ -23,6 +23,8 @@ class FakeClient:
         self.calls = []
         self.failures = {}
         self.failed_attempts = 0
+        self.levels = []
+        self.level = 64.0
 
     def login(self):
         self.logins += 1
@@ -38,6 +40,12 @@ class FakeClient:
             "row": [{"field": [f"{day} 00:00:00", "5"]}],
         }
 
+    def battery_level(self, session, device):
+        self.levels.append(device.sn)
+        if isinstance(self.level, Exception):
+            raise self.level
+        return self.level
+
 
 class CollectorTest(unittest.TestCase):
     def setUp(self):
@@ -52,6 +60,19 @@ class CollectorTest(unittest.TestCase):
         collector = Collector(self.client, writer or self.writer, self.path, ZONE, lambda: now)
         self.client.calls.clear()
         return collector.collect()
+
+    def test_battery_level_is_stored_only_for_models_without_it(self):
+        self.client = FakeClient((HOME, NICKO))
+        self.run_at("2026-12-18T11:30:00")
+        self.assertEqual(self.client.levels, ["S1"])
+        levels = [line for line in self.writer.lines if "battery_soc_percent" in line]
+        self.assertEqual(levels, ["inverter,device=Solar\\ Home,sn=S1 battery_soc_percent=64.0 1797611400"])
+
+    def test_missing_battery_level_does_not_fail_the_run(self):
+        self.client.level = Unavailable("down")
+        results = self.run_at("2026-12-18T11:30:00")
+        self.assertTrue(results and all(result.error is None for result in results))
+        self.assertFalse([line for line in self.writer.lines if "battery_soc_percent" in line])
 
     def finished(self):
         return state.load(self.path).get("finished", {}).get("S1")
@@ -142,6 +163,7 @@ class CollectorTest(unittest.TestCase):
             return {"title": [{"title": "Timestamp"}, {"title": "PV Power"}], "row": rows}
 
         self.client.day = day
+        self.client.level = None
         self.set_finished("2026-12-15")
         stored = lambda: sum(line.startswith("inverter") for line in self.writer.lines)
         self.run_fast("2026-12-16T11:35:00")

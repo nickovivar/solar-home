@@ -80,6 +80,10 @@ SINGLE_PHASE = {
 
 BY_DEVCODE = {2548: SRNE_SPLIT_PHASE, 2376: SINGLE_PHASE}
 
+# Models whose day data has no charge level. The live view shows one; without a
+# link to the battery's BMS the inverter estimates it from the battery voltage.
+LEVEL_FROM_LIVE_VIEW = frozenset({2376})
+
 # Stored battery_current_a is negative while charging on every model. These models
 # report the opposite sign, so their values are inverted when parsed.
 INVERTED = {2376: frozenset({"battery_current_a"})}

@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 from . import state
 from .api import ApiError, Client, Device, Session, Unavailable
 from .influx import WriteError
+from .mapping import LEVEL_FROM_LIVE_VIEW
 from .samples import UnknownDevice, parse_day, to_line
 
 log = logging.getLogger("solar_monitor")
@@ -64,6 +65,8 @@ class Collector:
         if not full:
             devices = tuple(device for device in devices if device.alias in self._fast)
         results = [self._collect_day(device, today, recent=not full) for device in devices]
+        # A device whose day just failed is skipped: its retries already spent the time.
+        self._write_levels([r.device for r in results if not r.error], started)
         for device in devices if full else ():
             for day in self._pending_days(device, today)[:PENDING_PER_RUN]:
                 result = self._collect_day(device, day)
@@ -144,6 +147,20 @@ class Collector:
         result.newest = parsed.samples[-1].timestamp if parsed.samples else None
         result.missing_titles = tuple(parsed.missing_titles)
         return result
+
+    def _write_levels(self, devices, started: datetime) -> None:
+        """Store the live charge level of models whose day data lacks it."""
+        for device in devices:
+            if device.devcode not in LEVEL_FROM_LIVE_VIEW:
+                continue
+            try:
+                level = self._client.battery_level(self._session, device)
+                if level is not None:
+                    tags = {"device": device.alias, "sn": device.sn}
+                    fields = {"battery_soc_percent": level}
+                    self._writer.write([to_line("inverter", tags, fields, int(started.timestamp()))])
+            except DEVICE_ERRORS as error:
+                log.warning("%s: no battery level: %s", device.alias, type(error).__name__)
 
     def _pending_days(self, device: Device, today: date) -> list[date]:
         saved = self._state.get("finished", {}).get(device.sn)

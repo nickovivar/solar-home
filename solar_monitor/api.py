@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
+import math
 import random
 import time
 from dataclasses import asdict, dataclass
@@ -23,7 +24,7 @@ MAX_ATTEMPTS = 8
 # Anything not listed here is refused before a connection is opened. The same
 # API can shut an inverter down, so this list must only hold read actions.
 READ_ONLY_ACTIONS = frozenset(
-    {"authSource", "webQueryDeviceEs", "queryDeviceDataOneDay"}
+    {"authSource", "webQueryDeviceEs", "queryDeviceDataOneDay", "webQueryDeviceEnergyFlowEs"}
 )
 
 APP_PARAMS = (
@@ -88,6 +89,16 @@ def build_query(action: str, params, prefix: str, token: str | None, salt: str) 
     return f"sign={sha1(salt + prefix + body)}&salt={salt}{auth}{body}"
 
 
+def device_params(device: Device) -> list:
+    return [
+        ("i18n", "en_US"),
+        ("pn", device.pn),
+        ("devcode", device.devcode),
+        ("devaddr", device.devaddr),
+        ("sn", device.sn),
+    ]
+
+
 class Client:
     def __init__(
         self,
@@ -139,15 +150,7 @@ class Client:
 
     def day(self, session: Session, device: Device, day: str) -> dict:
         """Return the raw one-day payload, or an empty one when no data exists."""
-        params = [
-            ("i18n", "en_US"),
-            ("pn", device.pn),
-            ("devcode", device.devcode),
-            ("devaddr", device.devaddr),
-            ("sn", device.sn),
-            ("date", day),
-            *APP_PARAMS,
-        ]
+        params = [*device_params(device), ("date", day), *APP_PARAMS]
         try:
             return self._call(
                 "queryDeviceDataOneDay",
@@ -159,6 +162,23 @@ class Client:
             if error.description == "ERR_NO_RECORD":
                 return {"title": [], "row": []}
             raise
+
+    def battery_level(self, session: Session, device: Device) -> float | None:
+        """The charge level in percent that the portal's live view shows, if any."""
+        data = self._call(
+            "webQueryDeviceEnergyFlowEs",
+            [*device_params(device), *APP_PARAMS],
+            session.secret + session.token,
+            session.token,
+        )
+        for item in data.get("bt_status") or []:
+            if item.get("par") == "bt_battery_capacity":
+                try:
+                    level = float(item.get("val"))
+                except (TypeError, ValueError):
+                    return None
+                return level if math.isfinite(level) and 0 <= level <= 100 else None
+        return None
 
     def close(self) -> None:
         if self._connection is not None:
