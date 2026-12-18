@@ -84,6 +84,16 @@ BY_DEVCODE = {2548: SRNE_SPLIT_PHASE, 2376: SINGLE_PHASE}
 # link to the battery's BMS the inverter estimates it from the battery voltage.
 LEVEL_FROM_LIVE_VIEW = frozenset({2376})
 
+# Battery limits read from the portal's settings, by setting id. The first is
+# where the house moves to the grid in SBU mode, the second where the inverter
+# stops using the battery when there is no grid.
+SETTINGS_FROM_PORTAL = {
+    2376: {
+        "bat_eybond_ctrl_71": "setting_battery_to_grid_v",
+        "bat_eybond_ctrl_73": "setting_battery_cutoff_v",
+    }
+}
+
 # Stored battery_current_a is negative while charging on every model. These models
 # report the opposite sign, so their values are inverted when parsed.
 INVERTED = {2376: frozenset({"battery_current_a"})}

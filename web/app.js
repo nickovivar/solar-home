@@ -95,12 +95,14 @@ function show(now) {
   setText("volts", now.battery_v === null ? "\u2013" : `${now.battery_v.toFixed(1)} V`);
   $("bar").classList.toggle("off", !known);
   $("bar-fill").style.width = `${level}%`;
-  const limit = now.state === "grid" ? now.limit_high_v : now.limit_low_v;
+  // Some inverters only report the limit below which they move to the grid.
+  const back = now.state === "grid" && now.limit_high_v !== null;
+  const limit = back ? now.limit_high_v : now.limit_low_v;
   setText(
     "limit",
     limit !== null
-      ? `${now.state === "grid" ? "Takes over again at" : "Switches to the grid at"} ${limit.toFixed(1)} V`
-      : known ? "Switch limits need the USB connection" : "This inverter does not report its charge level",
+      ? `${back ? "Takes over again at" : "Switches to the grid at"} ${limit.toFixed(1)} V`
+      : known ? "Switch limits are not available" : "This inverter does not report its charge level",
   );
   showDetails(now);
 }

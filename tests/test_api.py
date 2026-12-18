@@ -123,6 +123,20 @@ class ClientTest(unittest.TestCase):
         self.assertIsNone(client.battery_level(session, device))
         self.assertIsNone(client.battery_level(session, device))
 
+    def test_settings_are_read_one_by_one(self):
+        FakeConnection.script = [LOGIN, DEVICES]
+        client = self.client()
+        session = client.login()
+        FakeConnection.script = [
+            {"err": 0, "dat": {"id": "bat_eybond_ctrl_71", "val": "44.0"}},
+            {"err": 0, "dat": {"id": "bat_eybond_ctrl_73", "val": ""}},
+        ]
+        device = session.devices[0]
+        self.assertEqual(client.setting(session, device, "bat_eybond_ctrl_71"), 44.0)
+        self.assertIn("action=queryDeviceCtrlValue", FakeConnection.paths[-1])
+        self.assertIn("id=bat_eybond_ctrl_71", FakeConnection.paths[-1])
+        self.assertIsNone(client.setting(session, device, "bat_eybond_ctrl_73"))
+
     def test_no_record_is_an_empty_day_and_other_errors_surface(self):
         FakeConnection.script = [LOGIN, DEVICES]
         client = self.client()

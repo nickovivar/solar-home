@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from . import state
 from .api import ApiError, Client, Device, Session, Unavailable
 from .influx import WriteError
-from .mapping import LEVEL_FROM_LIVE_VIEW
+from .mapping import LEVEL_FROM_LIVE_VIEW, SETTINGS_FROM_PORTAL
 from .samples import UnknownDevice, parse_day, to_line
 
 log = logging.getLogger("solar_monitor")
@@ -66,7 +66,10 @@ class Collector:
             devices = tuple(device for device in devices if device.alias in self._fast)
         results = [self._collect_day(device, today, recent=not full) for device in devices]
         # A device whose day just failed is skipped: its retries already spent the time.
-        self._write_levels([r.device for r in results if not r.error], started)
+        working = [r.device for r in results if not r.error]
+        self._write_levels(working, started)
+        if full:
+            self._write_settings(working, started)
         for device in devices if full else ():
             for day in self._pending_days(device, today)[:PENDING_PER_RUN]:
                 result = self._collect_day(device, day)
@@ -161,6 +164,25 @@ class Collector:
                     self._writer.write([to_line("inverter", tags, fields, int(started.timestamp()))])
             except DEVICE_ERRORS as error:
                 log.warning("%s: no battery level: %s", device.alias, type(error).__name__)
+
+    def _write_settings(self, devices, started: datetime) -> None:
+        """Store the battery limits of models that only expose them as settings."""
+        for device in devices:
+            fields = {}
+            for field_id, name in SETTINGS_FROM_PORTAL.get(device.devcode, {}).items():
+                try:
+                    value = self._client.setting(self._session, device, field_id)
+                except DEVICE_ERRORS as error:
+                    log.warning("%s: no %s: %s", device.alias, name, type(error).__name__)
+                    continue
+                if value is not None:
+                    fields[name] = value
+            if fields:
+                tags = {"device": device.alias, "sn": device.sn}
+                try:
+                    self._writer.write([to_line("inverter", tags, fields, int(started.timestamp()))])
+                except WriteError as error:
+                    log.warning("%s: limits not stored: %s", device.alias, error)
 
     def _pending_days(self, device: Device, today: date) -> list[date]:
         saved = self._state.get("finished", {}).get(device.sn)

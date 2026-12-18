@@ -25,6 +25,8 @@ class FakeClient:
         self.failed_attempts = 0
         self.levels = []
         self.level = 64.0
+        self.settings = {"bat_eybond_ctrl_71": 44.0, "bat_eybond_ctrl_73": 42.0}
+        self.setting_calls = []
 
     def login(self):
         self.logins += 1
@@ -45,6 +47,13 @@ class FakeClient:
         if isinstance(self.level, Exception):
             raise self.level
         return self.level
+
+    def setting(self, session, device, field_id):
+        self.setting_calls.append((device.sn, field_id))
+        value = self.settings.get(field_id)
+        if isinstance(value, Exception):
+            raise value
+        return value
 
 
 class CollectorTest(unittest.TestCase):
@@ -67,6 +76,29 @@ class CollectorTest(unittest.TestCase):
         self.assertEqual(self.client.levels, ["S1"])
         levels = [line for line in self.writer.lines if "battery_soc_percent" in line]
         self.assertEqual(levels, ["inverter,device=Solar\\ Home,sn=S1 battery_soc_percent=64.0 1797611400"])
+
+    def test_battery_limits_are_stored_on_full_runs_only(self):
+        self.client.devices = (HOME, NICKO)
+        self.run_fast("2026-12-18T11:30:00")
+        self.assertEqual(
+            self.client.setting_calls, [("S1", "bat_eybond_ctrl_71"), ("S1", "bat_eybond_ctrl_73")]
+        )
+        limits = [line for line in self.writer.lines if "setting_" in line]
+        self.assertEqual(limits, [
+            "inverter,device=Solar\\ Home,sn=S1 "
+            "setting_battery_cutoff_v=42.0,setting_battery_to_grid_v=44.0 1797611400"
+        ])
+        self.client.setting_calls.clear()
+        self.run_fast("2026-12-18T11:31:00")
+        self.assertEqual(self.client.setting_calls, [])
+
+    def test_one_missing_limit_keeps_the_other(self):
+        self.client.settings["bat_eybond_ctrl_71"] = Unavailable("down")
+        results = self.run_at("2026-12-18T11:30:00")
+        self.assertTrue(results and all(result.error is None for result in results))
+        limits = [line for line in self.writer.lines if "setting_" in line]
+        self.assertEqual(len(limits), 1)
+        self.assertIn(" setting_battery_cutoff_v=42.0 ", limits[0])
 
     def test_missing_battery_level_does_not_fail_the_run(self):
         self.client.level = Unavailable("down")
@@ -164,6 +196,7 @@ class CollectorTest(unittest.TestCase):
 
         self.client.day = day
         self.client.level = None
+        self.client.settings = {}
         self.set_finished("2026-12-15")
         stored = lambda: sum(line.startswith("inverter") for line in self.writer.lines)
         self.run_fast("2026-12-16T11:35:00")

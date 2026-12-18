@@ -24,7 +24,13 @@ MAX_ATTEMPTS = 8
 # Anything not listed here is refused before a connection is opened. The same
 # API can shut an inverter down, so this list must only hold read actions.
 READ_ONLY_ACTIONS = frozenset(
-    {"authSource", "webQueryDeviceEs", "queryDeviceDataOneDay", "webQueryDeviceEnergyFlowEs"}
+    {
+        "authSource",
+        "webQueryDeviceEs",
+        "queryDeviceDataOneDay",
+        "webQueryDeviceEnergyFlowEs",
+        "queryDeviceCtrlValue",
+    }
 )
 
 APP_PARAMS = (
@@ -179,6 +185,20 @@ class Client:
                     return None
                 return level if math.isfinite(level) and 0 <= level <= 100 else None
         return None
+
+    def setting(self, session: Session, device: Device, field_id: str) -> float | None:
+        """The current value of one inverter setting, read without changing it."""
+        data = self._call(
+            "queryDeviceCtrlValue",
+            [*device_params(device), ("id", field_id), *APP_PARAMS],
+            session.secret + session.token,
+            session.token,
+        )
+        try:
+            value = float(data.get("val"))
+        except (TypeError, ValueError):
+            return None
+        return value if math.isfinite(value) else None
 
     def close(self) -> None:
         if self._connection is not None:

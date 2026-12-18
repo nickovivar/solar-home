@@ -48,6 +48,9 @@ The exit code is 1 when any inverter or day failed.
 Devcode 2376 has no charge level in its day data. Each run stores the live view's level as
 `battery_soc_percent`, timed at the start of the run. Without a link to the battery's BMS the
 inverter estimates that level from the battery voltage, so it reads high while charging.
+Every full run also stores its battery limits from the portal settings:
+`setting_battery_to_grid_v`, where SBU mode moves the house to the grid, and
+`setting_battery_cutoff_v`, where the battery stops when there is no grid.
 
 If the login fails there is no `collector_run` point, so alerts must also fire on missing data.
 
@@ -59,6 +62,7 @@ If the login fails there is no `collector_run` point, so alerts must also fire o
 | `webQueryDeviceEs` | List inverters |
 | `queryDeviceDataOneDay` | Every sample of one day, the main data source |
 | `webQueryDeviceEnergyFlowEs` | Live view; only its battery level is used, for devcode 2376 |
+| `queryDeviceCtrlValue` | Reads one setting; used for the battery limits of devcode 2376 |
 
 Behavior observed in December 2026:
 
