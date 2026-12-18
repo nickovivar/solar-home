@@ -37,6 +37,8 @@ CACHE_DAY_S = 60
 SUN_W = 20  # below this the panels count as off
 BATTERY_W = 50  # below this the battery counts as resting
 INVERTER_STATE = 3
+# Bypass: the inverter passes the grid straight to the house, for example with no battery.
+GRID_MODES = frozenset({"mains", "bypass mode"})
 WINDOW_S = 300
 
 log = logging.getLogger("solar_monitor")
@@ -92,7 +94,7 @@ def on_grid(fields: dict) -> bool:
         # Other states than "inverter" were not seen yet; a house with power must be on grid.
         running = number(fields["machine_state"]) == INVERTER_STATE
         return not running and (number(fields.get("load_power_w")) or 0) > 0
-    return fields.get("operating_mode") == "mains"
+    return fields.get("operating_mode") in GRID_MODES
 
 
 def summarize_now(rows: list[dict], now: float) -> dict | None:

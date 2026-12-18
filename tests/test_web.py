@@ -64,6 +64,14 @@ class NowTest(unittest.TestCase):
         self.assertEqual((result["state"], result["grid_w"]), ("sun_grid", 138))
         self.assertIsNone(result["soc_percent"])
 
+    def test_bypass_counts_as_grid(self):
+        # Seen on Solar Home once its battery disconnected: the grid goes straight to the house.
+        bypass = {**HOME, "operating_mode": "bypass mode", "pv_power_w": 0, "grid_power_w": 452,
+                  "load_power_w": 459, "battery_voltage_v": 12.0}
+        result = web.summarize_now(rows("inverter", bypass), NOW)
+        self.assertEqual((result["state"], result["grid_w"]), ("grid", 452))
+        self.assertEqual(web.split(bypass), (0.0, 0.0, 459.0))
+
     def test_no_data(self):
         self.assertIsNone(web.summarize_now([], NOW))
 
