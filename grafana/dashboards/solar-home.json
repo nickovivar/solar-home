@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 3,
+  "version": 4,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -108,7 +108,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 5,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -164,9 +164,9 @@
       },
       "id": 2,
       "gridPos": {
-        "x": 5,
+        "x": 3,
         "y": 0,
-        "w": 5,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -222,9 +222,9 @@
       },
       "id": 3,
       "gridPos": {
-        "x": 10,
+        "x": 6,
         "y": 0,
-        "w": 5,
+        "w": 3,
         "h": 4
       },
       "datasource": {
@@ -234,21 +234,21 @@
     },
     {
       "type": "stat",
-      "title": "Power source",
-      "description": "What feeds the house. Solar + Grid: solar covers part of the load while the grid is connected. Battery sources appear only if the inverter leaves the grid. Below 20 W, solar counts as off.",
+      "title": "Battery",
+      "description": "Battery: voltage times current, both measured. Positive: the battery is supplying power. Negative: it is charging. Read from DessMonitor every minute.",
       "targets": [
         {
           "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: -7d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> last()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _value: r.battery_voltage_v * r.battery_current_a}))\n  |> keep(columns: [\"_value\"])",
           "datasource": {
             "type": "influxdb",
             "uid": "influxdb-solar"
-          },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"operating_mode\" or r._field == \"pv_power_w\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.operating_mode and exists r.pv_power_w)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"power_source\", _value: if (r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\") and r.pv_power_w < 20.0 then \"Grid\" else if (r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\") then \"Solar + Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else \"Solar + Battery\"}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "string",
+          "unit": "watt",
           "noValue": "No data",
           "color": {
             "mode": "thresholds"
@@ -274,11 +274,136 @@
           "calcs": [
             "lastNotNull"
           ],
-          "fields": "/.*/",
+          "fields": "",
           "values": false
         }
       },
       "id": 4,
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Battery charge",
+      "description": "Estimated by the inverter from the battery voltage, because it has no link to the battery's BMS: it reads high while charging and low under heavy load. Read from DessMonitor's live view every minute. Blank when no reading arrived in the last 15 minutes.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: -15m)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\" and r._field == \"battery_soc_percent\")\n  |> last()\n  |> keep(columns: [\"_value\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#dc3c3d",
+                "value": null
+              },
+              {
+                "color": "#fbb315",
+                "value": 20
+              },
+              {
+                "color": "#0aac23",
+                "value": 40
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 5,
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Power source",
+      "description": "What feeds the house. Solar + Grid: solar covers part of the load while the grid is connected. Solar + Battery: the battery supplies more than 50 W. Below 20 W, solar counts as off.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: -7d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"operating_mode\" or r._field == \"pv_power_w\" or r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.operating_mode and exists r.pv_power_w and exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"power_source\", _value: (if (r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\") and r.pv_power_w < 20.0 then \"Grid\" else if r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\" then \"Solar + Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else if r.battery_voltage_v * r.battery_current_a > 50.0 then \"Solar + Battery\" else \"Solar\")}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> last()\n  |> keep(columns: [\"_value\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "string",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        }
+      },
+      "id": 6,
       "gridPos": {
         "x": 15,
         "y": 0,
@@ -345,7 +470,7 @@
           "values": false
         }
       },
-      "id": 5,
+      "id": 7,
       "gridPos": {
         "x": 20,
         "y": 0,
@@ -359,16 +484,24 @@
     },
     {
       "type": "timeseries",
-      "title": "Power",
-      "description": "",
+      "title": "Live power",
+      "description": "The last hour, read from DessMonitor every minute, so it trails by one or two minutes. Battery: voltage times current, both measured. Positive: the battery is supplying power. Negative: it is charging.",
       "targets": [
         {
           "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
           "datasource": {
             "type": "influxdb",
             "uid": "influxdb-solar"
-          },
-          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          }
+        },
+        {
+          "refId": "B",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"battery_power_w\", _value: r.battery_voltage_v * r.battery_current_a}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
         }
       ],
       "fieldConfig": {
@@ -386,8 +519,7 @@
             "mode": "fixed",
             "fixedColor": "#338ced"
           },
-          "noValue": "No data",
-          "min": 0
+          "noValue": "No data"
         },
         "overrides": [
           {
@@ -446,6 +578,29 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery (+ supplying, − charging)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b56be0"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              }
+            ]
           }
         ]
       },
@@ -461,12 +616,331 @@
           "sort": "none"
         }
       },
-      "id": 6,
+      "id": 8,
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 24,
-        "h": 9
+        "w": 16,
+        "h": 11
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      },
+      "timeFrom": "1h"
+    },
+    {
+      "type": "bargauge",
+      "title": "Temperatures",
+      "description": "DC and inverter modules, read every minute. Orange starts at 70 °C and red at 85 °C. The protection limit of this model is not known.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"pv_temperature_c\" or r._field == \"inverter_temperature_c\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "min": 0,
+          "max": 90,
+          "decimals": 0,
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 85
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*pv_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "DC module"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*inverter_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Inverter module"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 14,
+        "maxVizHeight": 26,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 9,
+      "gridPos": {
+        "x": 16,
+        "y": 4,
+        "w": 8,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Inverter load (full bar is its rated power)",
+      "description": "The load as a share of the inverter's rated power, as the inverter reports it every minute.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"load_percent\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#fbb315",
+                "value": 80
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_percent.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Load"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 14,
+        "maxVizHeight": 26,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 10,
+      "gridPos": {
+        "x": 16,
+        "y": 8,
+        "w": 8,
+        "h": 3
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "bargauge",
+      "title": "Battery voltage and limits",
+      "description": "All bars run from 40 to 60 V. In SBU mode the house moves to the grid when the battery falls below the first limit; without grid, the inverter stops using the battery below the second. Both are read from the DessMonitor settings every five minutes; change them on the inverter's screen or in the DessMonitor app.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1d)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"setting_battery_to_grid_v\" or r._field == \"setting_battery_cutoff_v\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "min": 40,
+          "max": 60,
+          "decimals": 1,
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_voltage_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery now"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b56be0"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*setting_battery_to_grid_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "To grid below"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*setting_battery_cutoff_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Off without grid below"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#8e8e8e"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 14,
+        "maxVizHeight": 26,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 11,
+      "gridPos": {
+        "x": 16,
+        "y": 11,
+        "w": 8,
+        "h": 4
       },
       "datasource": {
         "type": "influxdb",
@@ -475,21 +949,29 @@
     },
     {
       "type": "timeseries",
-      "title": "Battery voltage",
-      "description": "This inverter does not report state of charge, and its battery current reads zero.",
+      "title": "Power",
+      "description": "Read from DessMonitor every minute. Battery: voltage times current, both measured. Positive: the battery is supplying power. Negative: it is charging.",
       "targets": [
         {
           "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"pv_power_w\" or r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
           "datasource": {
             "type": "influxdb",
             "uid": "influxdb-solar"
-          },
-          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          }
+        },
+        {
+          "refId": "B",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"battery_power_w\", _value: r.battery_voltage_v * r.battery_current_a}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "volt",
+          "unit": "watt",
           "custom": {
             "drawStyle": "line",
             "lineWidth": 2,
@@ -508,12 +990,31 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": "/.*battery_voltage.*/"
+              "options": "/.*pv_power_w.*/"
             },
             "properties": [
               {
                 "id": "displayName",
-                "value": "Battery voltage"
+                "value": "Solar"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Load"
               },
               {
                 "id": "color",
@@ -523,12 +1024,54 @@
                 }
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*grid_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grid"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_power_w.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery (+ supplying, − charging)"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#b56be0"
+                }
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 20
+              }
+            ]
           }
         ]
       },
       "options": {
         "legend": {
-          "showLegend": false,
+          "showLegend": true,
           "displayMode": "list",
           "placement": "bottom",
           "calcs": []
@@ -538,12 +1081,12 @@
           "sort": "none"
         }
       },
-      "id": 7,
+      "id": 12,
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 15,
         "w": 24,
-        "h": 8
+        "h": 9
       },
       "datasource": {
         "type": "influxdb",
@@ -551,80 +1094,117 @@
       }
     },
     {
-      "type": "state-timeline",
-      "title": "Power source",
-      "description": "What feeds the house. Solar + Grid: solar covers part of the load while the grid is connected. Battery sources appear only if the inverter leaves the grid. Below 20 W, solar counts as off.",
+      "type": "stat",
+      "title": "Not from grid, last 24 h",
+      "description": "Share of the house consumption in the last 24 hours that did not come from the grid, from measured load and grid power. Grid power that charges the battery counts against it; the result never goes below 0 %.",
       "targets": [
         {
           "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: -24h, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"load_power_w\" or r._field == \"grid_power_w\")\n  |> integral(unit: 1h)\n  |> map(fn: (r) => ({r with _time: now()}))\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> map(fn: (r) => ({_time: r._time, _value: if r.load_power_w > 0.0 and r.load_power_w > r.grid_power_w then 100.0 * (r.load_power_w - r.grid_power_w) / r.load_power_w else 0.0}))\n  |> keep(columns: [\"_value\"])",
           "datasource": {
             "type": "influxdb",
             "uid": "influxdb-solar"
-          },
-          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"operating_mode\" or r._field == \"pv_power_w\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.operating_mode and exists r.pv_power_w)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"power_source\", _value: if (r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\") and r.pv_power_w < 20.0 then \"Grid\" else if (r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\") then \"Solar + Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else \"Solar + Battery\"}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "displayName": "Source",
-          "custom": {
-            "fillOpacity": 80,
-            "lineWidth": 0
-          },
+          "unit": "percent",
+          "noValue": "No data",
           "color": {
-            "mode": "fixed",
-            "fixedColor": "text"
+            "mode": "thresholds"
           },
-          "mappings": [
-            {
-              "type": "value",
-              "options": {
-                "Solar + Grid": {
-                  "text": "Solar + Grid",
-                  "color": "#d28e05",
-                  "index": 0
-                },
-                "Grid": {
-                  "text": "Grid",
-                  "color": "#00a888",
-                  "index": 1
-                },
-                "Solar + Battery": {
-                  "text": "Solar + Battery",
-                  "color": "#e0679b",
-                  "index": 2
-                },
-                "Battery": {
-                  "text": "Battery",
-                  "color": "#b56be0",
-                  "index": 3
-                }
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
               }
-            }
-          ]
+            ]
+          },
+          "decimals": 1
         },
         "overrides": []
       },
       "options": {
-        "mergeValues": true,
-        "showValue": "auto",
-        "rowHeight": 0.7,
-        "alignValue": "left",
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        },
-        "tooltip": {
-          "mode": "single"
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         }
       },
-      "id": 8,
+      "id": 13,
       "gridPos": {
         "x": 0,
-        "y": 21,
-        "w": 24,
-        "h": 5
+        "y": 24,
+        "w": 5,
+        "h": 4
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "stat",
+      "title": "Grid used today",
+      "description": "Grid power measured by the inverter, added up since midnight. It includes grid power used to charge the battery.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "import \"timezone\"\n\noption location = timezone.location(name: \"America/Guayaquil\")\n\nfrom(bucket: \"solar\")\n  |> range(start: -2d, stop: now())\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\" and r._field == \"grid_power_w\")\n  |> window(every: 1d)\n  |> integral(unit: 1h)\n  |> duplicate(column: \"_start\", as: \"_time\")\n  |> group()\n  |> map(fn: (r) => ({_time: r._time, _value: r._value / 1000.0}))\n  |> sort(columns: [\"_time\"])\n  |> tail(n: 1)\n  |> keep(columns: [\"_value\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "none",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 14,
+      "gridPos": {
+        "x": 5,
+        "y": 24,
+        "w": 5,
+        "h": 4
       },
       "datasource": {
         "type": "influxdb",
@@ -678,11 +1258,11 @@
           "values": false
         }
       },
-      "id": 32,
+      "id": 15,
       "gridPos": {
-        "x": 0,
-        "y": 26,
-        "w": 8,
+        "x": 10,
+        "y": 24,
+        "w": 5,
         "h": 4
       },
       "datasource": {
@@ -737,11 +1317,11 @@
           "values": false
         }
       },
-      "id": 33,
+      "id": 16,
       "gridPos": {
-        "x": 8,
-        "y": 26,
-        "w": 8,
+        "x": 15,
+        "y": 24,
+        "w": 5,
         "h": 4
       },
       "datasource": {
@@ -796,11 +1376,11 @@
           "values": false
         }
       },
-      "id": 34,
+      "id": 17,
       "gridPos": {
-        "x": 16,
-        "y": 26,
-        "w": 8,
+        "x": 20,
+        "y": 24,
+        "w": 4,
         "h": 4
       },
       "datasource": {
@@ -905,10 +1485,10 @@
           "sort": "none"
         }
       },
-      "id": 36,
+      "id": 18,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 28,
         "w": 12,
         "h": 9
       },
@@ -983,12 +1563,413 @@
           "sort": "none"
         }
       },
-      "id": 9,
+      "id": 19,
       "gridPos": {
         "x": 12,
-        "y": 30,
+        "y": 28,
         "w": 12,
         "h": 9
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Battery charge",
+      "description": "Estimated by the inverter from the battery voltage, because it has no link to the battery's BMS: it reads high while charging and low under heavy load. Read from DessMonitor's live view every minute. Stored since 2026-12-18.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"battery_soc_percent\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 900000,
+            "axisBorderShow": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#dc3c3d",
+                "value": null
+              },
+              {
+                "color": "transparent",
+                "value": 20
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_soc.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery charge"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 20,
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Battery voltage",
+      "description": "Measured by the inverter every minute. When the battery disconnects itself, the inverter reads about 8 to 13 V.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"battery_voltage_v\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 900000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*battery_voltage.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Battery voltage"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 21,
+      "gridPos": {
+        "x": 12,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Temperatures",
+      "description": "DC and inverter modules, read every minute. The protection limit of this model is not known.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"pv_temperature_c\" or r._field == \"inverter_temperature_c\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 900000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*pv_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "DC module"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#d28e05"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*inverter_temperature_c.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Inverter module"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 22,
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "state-timeline",
+      "title": "Power source",
+      "description": "What feeds the house. Solar + Grid: solar covers part of the load while the grid is connected. Solar + Battery: the battery supplies more than 50 W. Below 20 W, solar counts as off.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"operating_mode\" or r._field == \"pv_power_w\" or r._field == \"battery_voltage_v\" or r._field == \"battery_current_a\")\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.operating_mode and exists r.pv_power_w and exists r.battery_voltage_v and exists r.battery_current_a)\n  |> map(fn: (r) => ({_time: r._time, _start: r._start, _stop: r._stop, _field: \"power_source\", _value: (if (r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\") and r.pv_power_w < 20.0 then \"Grid\" else if r.operating_mode == \"mains\" or r.operating_mode == \"bypass mode\" then \"Solar + Grid\" else if r.pv_power_w < 20.0 then \"Battery\" else if r.battery_voltage_v * r.battery_current_a > 50.0 then \"Solar + Battery\" else \"Solar\")}))\n  |> group(columns: [\"_start\", \"_stop\", \"_field\"])\n  |> sort(columns: [\"_time\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: last, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "Source",
+          "custom": {
+            "fillOpacity": 80,
+            "lineWidth": 0
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": []
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "rowHeight": 0.7,
+        "alignValue": "left",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "id": 23,
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 5
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Grid voltage",
+      "description": "Measured by the inverter every minute.",
+      "targets": [
+        {
+          "refId": "A",
+          "query": "from(bucket: \"solar\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"inverter\" and r.device == \"Solar Home\")\n  |> filter(fn: (r) => r._field == \"grid_voltage_v\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": 900000,
+            "axisBorderShow": false
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data",
+          "min": 0
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*grid_voltage_v.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Grid voltage"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "id": 24,
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 24,
+        "h": 6
       },
       "datasource": {
         "type": "influxdb",
@@ -1061,10 +2042,10 @@
           "sort": "none"
         }
       },
-      "id": 10,
+      "id": 25,
       "gridPos": {
         "x": 0,
-        "y": 39,
+        "y": 64,
         "w": 24,
         "h": 6
       },
