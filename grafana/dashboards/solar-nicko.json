@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 10,
+  "version": 11,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -662,7 +662,7 @@
         "x": 0,
         "y": 4,
         "w": 16,
-        "h": 14
+        "h": 15
       },
       "datasource": {
         "type": "influxdb",
@@ -893,8 +893,8 @@
     },
     {
       "type": "bargauge",
-      "title": "Inverter load per line (full bar is its rated power)",
-      "description": "Each line's load as a share of the inverter's rated power for that line, as the inverter reports it. Read over USB every 10 s. Above 100 % the inverter is overloaded.",
+      "title": "Inverter load (full bar is its rated power)",
+      "description": "Each line's load as a share of the 4,000 VA the inverter supplies per line, as the inverter reports it. General is the average of both lines, a share of the inverter's 8,000 VA, calculated here. The inverter protects each line on its own, so one line can be overloaded while General looks normal. Read over USB every 10 s.",
       "targets": [
         {
           "refId": "A",
@@ -902,7 +902,7 @@
             "type": "influxdb",
             "uid": "influxdb-solar"
           },
-          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_percent\" or r._field == \"load_l2_percent\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+          "query": "source = from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_percent\" or r._field == \"load_l2_percent\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])\n\ngeneral = source\n  |> group()\n  |> pivot(rowKey: [\"_time\"], columnKey: [\"_field\"], valueColumn: \"_value\")\n  |> filter(fn: (r) => exists r.load_percent and exists r.load_l2_percent)\n  |> map(fn: (r) => ({_time: r._time, _field: \"load_total_percent\", _value: (r.load_percent + r.load_l2_percent) / 2.0}))\n  |> group(columns: [\"_field\"])\n\nunion(tables: [\n  source |> filter(fn: (r) => r._field == \"load_percent\"),\n  source |> filter(fn: (r) => r._field == \"load_l2_percent\"),\n  general,\n])"
         }
       ],
       "fieldConfig": {
@@ -956,6 +956,18 @@
                 "value": "Line 2"
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_total_percent.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "General (average)"
+              }
+            ]
           }
         ]
       },
@@ -985,7 +997,7 @@
         "x": 16,
         "y": 11,
         "w": 8,
-        "h": 3
+        "h": 4
       },
       "datasource": {
         "type": "influxdb",
@@ -1110,7 +1122,7 @@
       "id": 43,
       "gridPos": {
         "x": 16,
-        "y": 14,
+        "y": 15,
         "w": 8,
         "h": 4
       },
@@ -1274,7 +1286,7 @@
       "id": 6,
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 19,
         "w": 24,
         "h": 9
       },
@@ -1333,7 +1345,7 @@
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 27,
+        "y": 28,
         "w": 4,
         "h": 4
       },
@@ -1392,7 +1404,7 @@
       "id": 31,
       "gridPos": {
         "x": 4,
-        "y": 27,
+        "y": 28,
         "w": 4,
         "h": 4
       },
@@ -1451,7 +1463,7 @@
       "id": 32,
       "gridPos": {
         "x": 8,
-        "y": 27,
+        "y": 28,
         "w": 4,
         "h": 4
       },
@@ -1510,7 +1522,7 @@
       "id": 33,
       "gridPos": {
         "x": 12,
-        "y": 27,
+        "y": 28,
         "w": 4,
         "h": 4
       },
@@ -1569,7 +1581,7 @@
       "id": 34,
       "gridPos": {
         "x": 16,
-        "y": 27,
+        "y": 28,
         "w": 4,
         "h": 4
       },
@@ -1628,7 +1640,7 @@
       "id": 35,
       "gridPos": {
         "x": 20,
-        "y": 27,
+        "y": 28,
         "w": 4,
         "h": 4
       },
@@ -1737,7 +1749,7 @@
       "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 32,
         "w": 12,
         "h": 9
       },
@@ -1815,7 +1827,7 @@
       "id": 10,
       "gridPos": {
         "x": 12,
-        "y": 31,
+        "y": 32,
         "w": 12,
         "h": 9
       },
@@ -1910,7 +1922,7 @@
       "id": 7,
       "gridPos": {
         "x": 0,
-        "y": 40,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -1987,7 +1999,7 @@
       "id": 8,
       "gridPos": {
         "x": 12,
-        "y": 40,
+        "y": 41,
         "w": 12,
         "h": 8
       },
@@ -2102,7 +2114,7 @@
       "id": 44,
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 49,
         "w": 24,
         "h": 8
       },
@@ -2183,7 +2195,7 @@
       "id": 9,
       "gridPos": {
         "x": 0,
-        "y": 56,
+        "y": 57,
         "w": 24,
         "h": 5
       },
@@ -2261,7 +2273,7 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 61,
+        "y": 62,
         "w": 24,
         "h": 6
       },
