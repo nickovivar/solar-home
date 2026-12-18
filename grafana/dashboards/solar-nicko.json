@@ -5,7 +5,7 @@
     "solar"
   ],
   "schemaVersion": 42,
-  "version": 9,
+  "version": 10,
   "editable": false,
   "timezone": "America/Guayaquil",
   "time": {
@@ -662,7 +662,7 @@
         "x": 0,
         "y": 4,
         "w": 16,
-        "h": 11
+        "h": 14
       },
       "datasource": {
         "type": "influxdb",
@@ -893,6 +893,107 @@
     },
     {
       "type": "bargauge",
+      "title": "Inverter load per line (full bar is its rated power)",
+      "description": "Each line's load as a share of the inverter's rated power for that line, as the inverter reports it. Read over USB every 10 s. Above 100 % the inverter is overloaded.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influxdb-solar"
+          },
+          "query": "from(bucket: \"solar\")\n  |> range(start: -1h)\n  |> filter(fn: (r) => r._measurement == \"inverter_live\" and r.device == \"SolarNicko\")\n  |> filter(fn: (r) => r._field == \"load_percent\" or r._field == \"load_l2_percent\")\n  |> last()\n  |> keep(columns: [\"_time\", \"_value\", \"_field\"])"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "noValue": "No data",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#fbb315",
+                "value": 80
+              },
+              {
+                "color": "#dc3c3d",
+                "value": 100
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_percent.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Line 1"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "/.*load_l2_percent.*/"
+            },
+            "properties": [
+              {
+                "id": "displayName",
+                "value": "Line 2"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "displayMode": "basic",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "text",
+        "namePlacement": "left",
+        "sizing": "auto",
+        "minVizHeight": 14,
+        "maxVizHeight": 26,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false
+        },
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "id": 45,
+      "gridPos": {
+        "x": 16,
+        "y": 11,
+        "w": 8,
+        "h": 3
+      },
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-solar"
+      }
+    },
+    {
+      "type": "bargauge",
       "title": "Battery voltage and limits",
       "description": "All bars run from 40 to 60 V. The house moves to the grid when the battery falls below parameter 04, and back to the battery above parameter 05. Both limits are read from the inverter every 10 s; change them on its screen.",
       "targets": [
@@ -1009,7 +1110,7 @@
       "id": 43,
       "gridPos": {
         "x": 16,
-        "y": 11,
+        "y": 14,
         "w": 8,
         "h": 4
       },
@@ -1173,7 +1274,7 @@
       "id": 6,
       "gridPos": {
         "x": 0,
-        "y": 15,
+        "y": 18,
         "w": 24,
         "h": 9
       },
@@ -1232,7 +1333,7 @@
       "id": 30,
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 27,
         "w": 4,
         "h": 4
       },
@@ -1291,7 +1392,7 @@
       "id": 31,
       "gridPos": {
         "x": 4,
-        "y": 24,
+        "y": 27,
         "w": 4,
         "h": 4
       },
@@ -1350,7 +1451,7 @@
       "id": 32,
       "gridPos": {
         "x": 8,
-        "y": 24,
+        "y": 27,
         "w": 4,
         "h": 4
       },
@@ -1409,7 +1510,7 @@
       "id": 33,
       "gridPos": {
         "x": 12,
-        "y": 24,
+        "y": 27,
         "w": 4,
         "h": 4
       },
@@ -1468,7 +1569,7 @@
       "id": 34,
       "gridPos": {
         "x": 16,
-        "y": 24,
+        "y": 27,
         "w": 4,
         "h": 4
       },
@@ -1527,7 +1628,7 @@
       "id": 35,
       "gridPos": {
         "x": 20,
-        "y": 24,
+        "y": 27,
         "w": 4,
         "h": 4
       },
@@ -1636,7 +1737,7 @@
       "id": 36,
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 31,
         "w": 12,
         "h": 9
       },
@@ -1714,7 +1815,7 @@
       "id": 10,
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 31,
         "w": 12,
         "h": 9
       },
@@ -1809,7 +1910,7 @@
       "id": 7,
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 40,
         "w": 12,
         "h": 8
       },
@@ -1886,7 +1987,7 @@
       "id": 8,
       "gridPos": {
         "x": 12,
-        "y": 37,
+        "y": 40,
         "w": 12,
         "h": 8
       },
@@ -2001,7 +2102,7 @@
       "id": 44,
       "gridPos": {
         "x": 0,
-        "y": 45,
+        "y": 48,
         "w": 24,
         "h": 8
       },
@@ -2082,7 +2183,7 @@
       "id": 9,
       "gridPos": {
         "x": 0,
-        "y": 53,
+        "y": 56,
         "w": 24,
         "h": 5
       },
@@ -2160,7 +2261,7 @@
       "id": 21,
       "gridPos": {
         "x": 0,
-        "y": 58,
+        "y": 61,
         "w": 24,
         "h": 6
       },
