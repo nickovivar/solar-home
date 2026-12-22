@@ -55,5 +55,6 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-17: Days under the former one-minute DessMonitor plan return about 1,700 samples through the API, against about 300 without it.
 - 2026-12-17: The plan is active again for Solar Home (a sample every 50 to 60 seconds since 14:16). The timer runs every minute, with SolarNicko still read every five. Its overload alert now needs more than five minutes above the limit, as before the change.
 - 2026-12-21: Phone page history added (T9): `/api/days` and `/api/day?date=` for the last 7 days, finished days cached for an hour. The per-source day split is scaled to the measured house total, so the grid share can differ slightly from the grid counter.
-- Decided: parameter 04 stays at 43.6 V and the user checks the battery daily. No fast-discharge alert for now.
+- 2026-12-18: The user set parameter 04 to 47.2 V on the inverter; the USB reading shows the change at 17:25 local time. The alert limits already assume 47.2 V. The USB reading of this setting sometimes returns one wrong value (1.2 to 52) for a single sample.
+- Decided: parameter 04 is 47.2 V (it was 43.6 V until 2026-12-18) and the user checks the battery daily. No fast-discharge alert for now.
 - Next: confirm the grid registers while on grid, and compare USB with DessMonitor over several days (T7 step 6).
