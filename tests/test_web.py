@@ -150,7 +150,8 @@ class FakeDatabase:
 class ServerTest(unittest.TestCase):
     def setUp(self):
         self.database = FakeDatabase()
-        app = web.App(self.database, ["SolarNicko", "Solar Home"], DayTest.ZONE, clock=lambda: NOW)
+        self.clock = [NOW]
+        app = web.App(self.database, ["SolarNicko", "Solar Home"], DayTest.ZONE, clock=lambda: self.clock[0])
         self.server = web.make_server(app, "127.0.0.1", 0)
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
@@ -188,6 +189,43 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.get("/../solar_monitor/web.py")[0], 404)
         self.assertEqual(self.get("/", method="POST")[0], 501)
         self.assertEqual(self.database.queries, [])
+
+    def test_day_of_a_past_date_queries_only_that_day(self):
+        # NOW is 2027-01-15 03:00 in Guayaquil; 2027-01-13 runs from 05:00 UTC to 05:00 UTC the next day.
+        status, _, body = self.get("/api/day?device=SolarNicko&date=2027-01-13")
+        self.assertEqual(status, 200)
+        day = json.loads(body)
+        self.assertEqual((day["date"], len(day["hours"])), ("2027-01-13", 24))
+        start = int(datetime(2027, 1, 13, 5, tzinfo=timezone.utc).timestamp())
+        self.assertTrue(self.database.queries)
+        for query in self.database.queries:
+            self.assertIn(f"range(start: {start}, stop: {start + 86400})", query)
+
+    def test_day_without_date_is_still_today(self):
+        status, _, body = self.get("/api/day?device=SolarNicko")
+        self.assertEqual((status, json.loads(body)["date"]), (200, "2027-01-15"))
+        start = int(datetime(2027, 1, 15, 5, tzinfo=timezone.utc).timestamp())
+        self.assertIn(f"range(start: {start})", self.database.queries[0])
+
+    def test_day_outside_the_last_seven_days_is_rejected(self):
+        for date in ("2027-01-08", "2027-01-16", "2027-1-13", "13/01/2027", "x"):
+            self.assertEqual(self.get(f"/api/day?device=SolarNicko&date={date}")[0], 404, date)
+        self.assertEqual(self.get("/api/day?device=SolarNicko&date=2027-01-09")[0], 200)
+        self.assertEqual(len({q.split("range(")[1].split(")")[0] for q in self.database.queries}), 1)
+
+    def test_days_lists_the_last_seven_totals_oldest_first(self):
+        status, _, body = self.get("/api/days?device=SolarNicko")
+        self.assertEqual(status, 200)
+        days = json.loads(body)
+        self.assertEqual([d["date"] for d in days], [f"2027-01-{n:02d}" for n in range(9, 16)])
+        self.assertEqual(set(days[0]), {"date", "solar_kwh", "house_kwh", "grid_kwh"})
+
+    def test_finished_days_are_cached_longer_than_today(self):
+        self.get("/api/days?device=SolarNicko")
+        first = len(self.database.queries)
+        self.clock[0] += web.CACHE_DAY_S + 1
+        self.get("/api/days?device=SolarNicko")
+        self.assertEqual(len(self.database.queries) - first, first // 7)
 
     def test_database_outage_is_reported_without_details(self):
         self.database.error = OSError("secret host")

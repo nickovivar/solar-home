@@ -69,18 +69,18 @@
     <p id="limit" class="note">&nbsp;</p>
   </section>
 
-  <section class="totals" aria-label="Today">
-    <div><h2>Solar today</h2><p id="solar-day">–</p></div>
-    <div><h2>House today</h2><p id="house-day">–</p></div>
-    <div><h2>Grid today</h2><p id="grid-day">–</p></div>
+  <section class="day">
+    <div class="row"><p id="day-name" class="dayname" aria-live="polite">Today</p><button type="button" id="back" class="back off">Back to today</button></div>
+    <h1 id="day-total">–</h1>
+    <p class="panels"><span class="sunmark"></span>Solar generation <b id="solar-day">–</b></p>
+    <svg id="chart" viewBox="0 0 350 186" role="img" aria-label="House energy by hour"></svg>
+    <p id="legend-name" class="legendname">Whole day</p>
+    <ul class="legend" id="day-legend"><li data-kind="solar">Sun<b>–</b></li><li data-kind="battery">Battery<b>–</b></li><li data-kind="grid">Grid<b>–</b></li></ul>
   </section>
 
-  <section class="day">
-    <h1 id="day-title">Today</h1>
-    <div class="row"><h2>What ran the house</h2><span class="note">Average watts per hour</span></div>
-    <svg id="chart" viewBox="0 0 350 186" role="img" aria-label="House power by hour"></svg>
-    <p id="bar-detail" class="detail" aria-live="polite">Tap a bar to see its values</p>
-    <ul class="legend"><li data-kind="solar">Sun</li><li data-kind="battery">Battery</li><li data-kind="grid">Grid</li></ul>
+  <section class="week" aria-label="Last 7 days">
+    <div class="row"><h2>Last 7 days</h2></div>
+    <div id="days" class="days" role="group" aria-label="Pick a day"></div>
   </section>
 
   <section class="card" id="inverter">

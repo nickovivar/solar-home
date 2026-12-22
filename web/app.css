@@ -26,7 +26,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
   color: var(--ink); font: 600 14px Manrope, system-ui, sans-serif; cursor: pointer;
 }
 .devices button[aria-pressed="true"] { background: var(--ink); color: var(--ground); font-weight: 700; }
-button:focus-visible, #chart :focus-visible { outline: 3px solid var(--house); outline-offset: 2px; }
+button:focus-visible, #chart :focus-visible, .days button:focus-visible { outline: 3px solid var(--house); outline-offset: 2px; }
 .freshness { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--soft); }
 .dot { width: 8px; height: 8px; border-radius: 4px; background: #7C8796; }
 [data-level="live"] .dot { background: #4ADE80; }
@@ -74,19 +74,43 @@ h2 { font-size: 13px; font-weight: 600; color: var(--soft); }
 .bar { height: 22px; margin-top: 12px; border-radius: 11px; background: var(--line); overflow: hidden; }
 #bar-fill { width: 0; height: 100%; min-width: 22px; border-radius: 11px; background: var(--battery); }
 #limit { margin-top: 10px; color: var(--soft); }
-.totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
-.totals p { margin-top: 2px; font-size: 18px; font-weight: 700; }
 
-.day { margin-top: 30px; padding-top: 28px; border-top: 1px solid var(--line); }
-.day h1 { font-size: 30px; }
-.day .row { margin-top: 22px; }
-.day .row h2 { font-size: 15px; font-weight: 700; color: var(--ink); }
-#chart { display: block; width: 100%; height: auto; margin-top: 12px; }
+/* Cards separate themselves; a line only between open sections; 24 px between all of them. */
+.day { margin-top: 24px; }
+.dayname { font-size: 15px; font-weight: 700; color: var(--soft); }
+#day-total { font-size: 40px; }
+.panels { display: flex; align-items: center; gap: 7px; margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.panels b { font-weight: 800; color: var(--ink); }
+.sunmark { width: 9px; height: 9px; border-radius: 5px; background: var(--solar); }
+.back {
+  min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--ink); color: var(--ground);
+  font: 700 13px Manrope, system-ui, sans-serif; cursor: pointer;
+}
+#chart { display: block; width: 100%; height: auto; margin-top: 18px; }
 #chart text { font-size: 12px; font-weight: 600; fill: var(--soft); }
 #chart .scale { stroke: var(--line); } #chart .empty { fill: var(--line); } #chart .hit { fill: transparent; cursor: pointer; }
 #chart .sun { fill: var(--solar); } #chart .battery { fill: var(--battery); } #chart .grid { fill: var(--grid); }
 #chart .dimmed { opacity: 0.4; }
-.detail { min-height: 22px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--soft); }
-.legend { display: flex; gap: 18px; margin-top: 10px; padding: 0; list-style: none; font-size: 13px; font-weight: 600; color: #D5DBE3; }
+.legendname { margin-top: 12px; font-size: 13px; font-weight: 700; color: var(--soft); }
+/* Fixed columns, so the legend does not move while values come and go. */
+.legend {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; padding: 0;
+  list-style: none; font-size: 13px; font-weight: 600; color: #D5DBE3; white-space: nowrap;
+}
+.legend b { display: block; margin-top: 2px; font-size: 16px; font-weight: 800; color: var(--ink); }
+.legend li.zero { opacity: 0.45; }
+
+.week { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--line); }
+.week h2 { font-size: 15px; font-weight: 700; color: var(--ink); }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin-top: 12px; }
+.days button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 44px; padding: 10px 0 8px;
+  border: 0; border-radius: 14px; background: transparent; color: var(--soft); font: 600 12px Manrope, system-ui, sans-serif; cursor: pointer;
+}
+.days button[aria-pressed="true"] { background: var(--card); color: var(--ink); }
+.days b { font-size: 15px; font-weight: 700; color: var(--ink); }
+.pair { display: flex; align-items: flex-end; height: 72px; margin-bottom: 4px; }
+.pair span { width: 16px; min-height: 3px; border-radius: 4px; background: var(--house); }
+.days button[aria-pressed="false"] .pair span { opacity: 0.55; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 11px 12px; margin-top: 14px; font-size: 15px; }
 dt { color: var(--soft); } dd { font-weight: 700; text-align: right; } dd.hot { color: #FBB315; }

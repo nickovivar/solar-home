@@ -206,6 +206,21 @@ systemctl restart grafana-server
 `solar_monitor web` serves one page that answers what powers the house right now, followed by the
 day hour by hour. It refreshes every five seconds and can be added to the phone's home screen.
 
+Below the day, the last seven days show the energy the house used on each one. Tapping a day shows
+its hours; "Back to today" returns to the live day. Tapping an hour shows that hour's energy by
+source in the legend, and tapping it again returns to the whole day. The day's split by source
+comes from the hourly averages, scaled so it adds up to the inverter's measured total.
+
+| Path | Answer |
+|---|---|
+| `/api/devices` | Inverter names |
+| `/api/now?device=` | What powers the house now |
+| `/api/day?device=` | Today by hours, with its totals |
+| `/api/day?device=&date=YYYY-MM-DD` | One of the last seven days; any other date answers 404 |
+| `/api/days?device=` | Totals for the last seven days, oldest first |
+
+Finished days are cached for an hour, today for a minute.
+
 It has no login, so anyone who reaches it can read the values: keep it on the home network or
 behind a VPN. It only reads, and the InfluxDB token stays on the server.
 

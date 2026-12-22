@@ -138,17 +138,47 @@ function shape(name, attributes, text) {
 
 const hourName = (hour) => `${hour % 12 || 12} ${hour < 12 ? "am" : "pm"}`;
 
+const KINDS = { solar: "sun", battery: "battery", grid: "grid" };
+let shownDay = null; // the day on the chart
+let pickedHour = null; // the hour whose values the legend shows
+const kwh = (value, digits) => `${value.toFixed(digits)} kWh`;
+
+// Energy each source gave the house that day, scaled so it adds up to the measured total.
+function daySplit(day) {
+  const sums = { sun: 0, battery: 0, grid: 0 };
+  for (const hour of day.hours) if (hour) for (const kind in sums) sums[kind] += Math.max(0, hour[kind]);
+  const all = sums.sun + sums.battery + sums.grid;
+  for (const kind in sums) sums[kind] = all ? (sums[kind] / all) * day.house_kwh : 0;
+  return sums;
+}
+
+function showHeader() {
+  const day = shownDay;
+  if (!day) return;
+  const hour = pickedHour === null ? null : day.hours[pickedHour];
+  const name = selected === null ? "Today" : LONG.format(asDate(day.date));
+  setText("day-name", name);
+  setText("legend-name", hour ? hourName(pickedHour) : "Whole day");
+  const split = hour ? { sun: hour.sun / 1000, battery: hour.battery / 1000, grid: hour.grid / 1000 } : daySplit(day);
+  const digits = hour ? 2 : 1;
+  setText("day-total", kwh(day.house_kwh, 1));
+  for (const item of $("day-legend").children) {
+    const value = Math.max(0, split[KINDS[item.dataset.kind]]);
+    item.querySelector("b").textContent = kwh(value, digits);
+    item.classList.toggle("zero", value < 0.005);
+  }
+}
+
 function showDay(day) {
-  setText("solar-day", `${day.solar_kwh.toFixed(1)} kWh`);
-  setText("house-day", `${day.house_kwh.toFixed(1)} kWh`);
-  setText("grid-day", `${day.grid_kwh.toFixed(1)} kWh`);
-  setText("day-title", day.grid_kwh < 0.05 ? "The inverter used no grid power today" : `The inverter took ${day.grid_kwh.toFixed(1)} kWh from the grid today`);
+  shownDay = day;
+  setText("solar-day", kwh(day.solar_kwh, 1));
+  showHeader();
 
   const total = (hour) => (hour ? hour.sun + hour.battery + hour.grid : 0);
   const top = Math.max(200, Math.ceil(Math.max(...day.hours.map(total)) / 100) * 100);
   const chart = [
     shape("path", { class: "scale", d: "M0 10H350" }),
-    shape("text", { x: 350, y: 24, "text-anchor": "end" }, top >= 1000 ? `${top / 1000} kW` : `${top} W`),
+    shape("text", { x: 350, y: 24, "text-anchor": "end" }, `${(top / 1000).toFixed(1)} kWh per hour`),
   ];
   day.hours.forEach((hour, index) => {
     const x = index * 14.4 + 1.5;
@@ -166,20 +196,21 @@ function showDay(day) {
       y -= height + gap;
       group.append(shape("rect", { class: kind, x, y, width: 11, height, rx: Math.min(3, height / 2) }));
     });
-    const label = `${hourName(index)}: ${["sun", "battery", "grid"].filter((kind) => hour[kind] > 0).map((kind) => `${kind} ${hour[kind]} W`).join(", ") || "0 W"}`;
+    const label = `${hourName(index)}: ${["sun", "battery", "grid"].filter((kind) => hour[kind] > 0).map((kind) => kwh(hour[kind] / 1000, 2).replace(/^/, `${kind} `)).join(", ") || "0 kWh"}`;
     const hit = shape("rect", { class: "hit", x: x - 1.7, y: 0, width: 14.4, height: 164, tabindex: 0, role: "button", "aria-label": label });
     const pick = () => {
-      setText("bar-detail", label);
-      for (const other of $("chart").querySelectorAll("g[data-hour]")) other.classList.toggle("dimmed", other !== group);
+      pickedHour = pickedHour === index ? null : index; // a second tap goes back to the whole day
+      for (const other of $("chart").querySelectorAll("g[data-hour]")) other.classList.toggle("dimmed", pickedHour !== null && other !== group);
+      showHeader();
     };
     hit.addEventListener("click", pick);
-    hit.addEventListener("focus", pick);
+    hit.addEventListener("keydown", (event) => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), pick()));
     group.append(hit);
     chart.push(group);
   });
   for (const hour of [0, 6, 12, 18]) chart.push(shape("text", { x: hour * 14.4 + 1.5, y: 180 }, hourName(hour)));
-  const picked = $("chart").querySelector("g[data-hour]:not(.dimmed)");
-  const keep = $("chart").querySelector(".dimmed") && picked ? Number(picked.dataset.hour) : null;
+  const keep = pickedHour;
+  pickedHour = null;
   $("chart").replaceChildren(...chart);
   if (keep !== null) $("chart").querySelector(`g[data-hour="${keep}"] .hit`)?.dispatchEvent(new Event("click"));
 }
@@ -203,10 +234,65 @@ function showAge() {
   setText("age", `${source}, ${ago(age)}`);
 }
 
-async function load(path) {
-  const reply = await fetch(`${path}?device=${encodeURIComponent(device)}`, { cache: "no-store", signal: AbortSignal.timeout(12000) });
+async function load(path, date) {
+  const query = new URLSearchParams({ device });
+  if (date) query.set("date", date);
+  const reply = await fetch(`${path}?${query}`, { cache: "no-store", signal: AbortSignal.timeout(12000) });
   if (!reply.ok) throw new Error(reply.status);
   return reply.json();
+}
+
+let selected = null; // null: today, live; otherwise a past date "YYYY-MM-DD"
+let week = [];
+const WEEKDAY = new Intl.DateTimeFormat("en", { weekday: "short", timeZone: "UTC" });
+const LONG = new Intl.DateTimeFormat("en", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+const asDate = (text) => new Date(`${text}T00:00:00Z`);
+
+function showWeek() {
+  const today = week[week.length - 1]?.date;
+  const top = Math.max(1, ...week.map((day) => day.house_kwh));
+  $("days").replaceChildren(
+    ...week.map((day) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      const isToday = day.date === today;
+      button.setAttribute("aria-pressed", String((selected ?? today) === day.date));
+      button.setAttribute("aria-label", `${isToday ? "Today" : LONG.format(asDate(day.date))}: house ${day.house_kwh.toFixed(1)} kWh`);
+      const pair = document.createElement("span");
+      pair.className = "pair";
+      const bar = document.createElement("span");
+      bar.style.height = `${(72 * day.house_kwh) / top}px`;
+      pair.append(bar);
+      const name = document.createElement("span");
+      name.textContent = isToday ? "Today" : WEEKDAY.format(asDate(day.date));
+      const number = document.createElement("b");
+      number.textContent = String(asDate(day.date).getUTCDate());
+      button.append(pair, name, number);
+      button.addEventListener("click", () => pickDay(isToday ? null : day.date));
+      return button;
+    }),
+  );
+}
+
+async function pickDay(date) {
+  selected = date;
+  showWeek();
+  $("back").classList.toggle("off", date === null);
+  $("chart").replaceChildren();
+  pickedHour = null;
+  shownDay = null;
+  setText("day-total", "\u2013");
+  for (const item of $("day-legend").children) { item.querySelector("b").textContent = "\u2013"; item.classList.remove("zero"); }
+  const asked = device;
+  try {
+    const day = await load("/api/day", date);
+    // Another tap or another inverter may have come first.
+    if (asked !== device || selected !== date) return;
+    showDay(day);
+  } catch {
+    // The age at the top already reports a lost connection.
+  }
+  $("day-name").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 async function refreshNow() {
@@ -228,8 +314,12 @@ async function refreshNow() {
 async function refreshDay() {
   const asked = device;
   try {
+    week = await load("/api/days");
+    if (asked !== device) return;
+    showWeek();
+    if (selected !== null) return; // past days do not change
     const day = await load("/api/day");
-    if (asked === device) showDay(day);
+    if (asked === device && selected === null) showDay(day);
   } catch {
     // The age at the top already reports a lost connection.
   }
@@ -237,6 +327,8 @@ async function refreshDay() {
 
 function choose(name) {
   device = name;
+  selected = null;
+  $("back").classList.add("off");
   reading = null;
   failed = false;
   try { localStorage.setItem("device", name); } catch { /* private mode */ }
@@ -245,12 +337,14 @@ function choose(name) {
   setText("subtitle", "\u00a0");
   $("app").dataset.state = "loading";
   $("chart").replaceChildren();
-  setText("bar-detail", "Tap a bar to see its values");
-  for (const id of ["solar", "grid", "battery", "house", "volts", "solar-day", "house-day", "grid-day"]) setText(id, "\u2013");
+  pickedHour = null;
+  for (const id of ["solar", "grid", "battery", "house", "volts", "solar-day", "day-total"]) setText(id, "\u2013");
+  shownDay = null;
+  for (const item of $("day-legend").children) { item.querySelector("b").textContent = "\u2013"; item.classList.remove("zero"); }
   for (const id of ["grid-note", "battery-note", "solar-note", "limit"]) setText(id, "\u00a0");
   setText("charge", "Battery");
   for (const id of ["panels", "pole", "window"]) $(id).classList.remove("on");
-  setText("day-title", "Today");
+  setText("day-name", "Today");
   showAge();
   refreshNow();
   refreshDay();
@@ -286,4 +380,5 @@ async function start() {
   document.addEventListener("visibilitychange", visible(() => { refreshNow(); refreshDay(); }));
 }
 
+$("back").addEventListener("click", () => pickDay(null));
 start();

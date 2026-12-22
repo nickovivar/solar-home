@@ -14,7 +14,7 @@ import threading
 import time
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import date as Date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -33,6 +33,8 @@ FILES = {
 # Shared by every phone, so more viewers do not mean more queries.
 CACHE_NOW_S = 4
 CACHE_DAY_S = 60
+CACHE_PAST_S = 3600  # a finished day only changes if late cloud data arrives
+HISTORY_DAYS = 7  # today and the six days before it
 
 SUN_W = 20  # below this the panels count as off
 BATTERY_W = 50  # below this the battery counts as resting
@@ -42,6 +44,10 @@ GRID_MODES = frozenset({"mains", "bypass mode"})
 WINDOW_S = 300
 
 log = logging.getLogger("solar_monitor")
+
+
+class UnknownDay(LookupError):
+    """A date the page does not offer."""
 
 
 class Database:
@@ -223,8 +229,44 @@ class App:
         rows = self._cached(("now", device), CACHE_NOW_S, lambda: self._now_rows(device))
         return summarize_now(rows, self._clock())
 
-    def day(self, device: str):
-        return self._cached(("day", device), CACHE_DAY_S, lambda: self._day(device))
+    def day(self, device: str, date: str | None = None):
+        """One day by hours. Without a date, today so far; otherwise one of the last HISTORY_DAYS.
+
+        Raises UnknownDay for any other date."""
+        today = self._today()
+        wanted = today if date is None else self._history_date(date, today)
+        if wanted == today:
+            key, seconds, end = ("day", device), CACHE_DAY_S, None
+        else:
+            key, seconds, end = ("day", device, wanted), CACHE_PAST_S, self._midnight(wanted + timedelta(days=1))
+        return self._cached(key, seconds, lambda: self._day(device, wanted, end))
+
+    def days(self, device: str):
+        """Daily totals for the last HISTORY_DAYS, oldest first, today last."""
+        today = self._today()
+        dates = [today - timedelta(days=back) for back in range(HISTORY_DAYS - 1, -1, -1)]
+        totals = []
+        for date in dates:
+            day = self.day(device, None if date == today else date.isoformat())
+            totals.append({key: day[key] for key in ("date", "solar_kwh", "house_kwh", "grid_kwh")})
+        return totals
+
+    def _today(self) -> Date:
+        return datetime.fromtimestamp(self._clock(), self._zone).date()
+
+    def _midnight(self, date: Date) -> int:
+        return int(datetime(date.year, date.month, date.day, tzinfo=self._zone).timestamp())
+
+    @staticmethod
+    def _history_date(text: str, today: Date) -> Date:
+        try:
+            date = datetime.strptime(text, "%Y-%m-%d").date()
+        except ValueError:
+            raise UnknownDay(text) from None
+        # strptime also accepts 2027-1-3; only the exact form is a valid address.
+        if date.isoformat() != text or not 0 <= (today - date).days < HISTORY_DAYS:
+            raise UnknownDay(text)
+        return date
 
     def _cached(self, key, seconds, load):
         with self._lock:
@@ -244,10 +286,11 @@ class App:
   |> keep(columns: ["_time", "_measurement", "_field", "_value"])"""
         )
 
-    def _day(self, device):
-        now = self._clock()
-        midnight = local_midnight(now, self._zone)
-        source = f"""  |> range(start: {midnight})
+    def _day(self, device, date: Date, end: int | None):
+        now = self._clock() if end is None else end
+        midnight = self._midnight(date)
+        stop = "" if end is None else f", stop: {end}"
+        source = f"""  |> range(start: {midnight}{stop})
   |> filter(fn: (r) => r._measurement == "{CLOUD}" or r._measurement == "{LIVE}")
   |> filter(fn: (r) => r.device == "{device}")
 """
@@ -269,7 +312,7 @@ class App:
   |> spread()
   |> keep(columns: ["_field", "_value"])"""
         )
-        return summarize_day(rows, counters, midnight, now)
+        return {"date": date.isoformat(), **summarize_day(rows, counters, midnight, now)}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -283,12 +326,21 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, (ROOT / name).read_bytes(), kind)
         if url.path == "/api/devices":
             return self._json(200, self.app.devices)
-        device = urllib.parse.parse_qs(url.query).get("device", [""])[0]
-        action = {"/api/now": self.app.now, "/api/day": self.app.day}.get(url.path)
+        query = urllib.parse.parse_qs(url.query)
+        device = query.get("device", [""])[0]
+        date = query.get("date", [None])[0]
+        actions = {
+            "/api/now": lambda: self.app.now(device),
+            "/api/day": lambda: self.app.day(device, date),
+            "/api/days": lambda: self.app.days(device),
+        }
+        action = actions.get(url.path)
         if action is None or device not in self.app.devices:
             return self._json(404, {"error": "not found"})
         try:
-            result = action(device)
+            result = action()
+        except UnknownDay:
+            return self._json(404, {"error": "not found"})
         except (OSError, ValueError) as error:
             log.warning("query failed: %s", type(error).__name__)
             return self._json(503, {"error": "database unavailable"})
