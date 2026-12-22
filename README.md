@@ -221,6 +221,10 @@ comes from the hourly averages, scaled so it adds up to the inverter's measured 
 
 Finished days are cached for an hour, today for a minute.
 
+The scene at the top follows the phone's clock (day, dusk and night skies) and shows energy as dots
+that move faster, and closer together, with more power; the scale is logarithmic so a car charger does
+not turn them into a stream. With reduced motion turned on in the phone, nothing moves.
+
 It has no login, so anyone who reaches it can read the values: keep it on the home network or
 behind a VPN. It only reads, and the InfluxDB token stays on the server.
 

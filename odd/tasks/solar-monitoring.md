@@ -30,6 +30,7 @@ Delivery: `main`. Tests: `python3 -m unittest`.
   6. Compare with DessMonitor for several days; keep DessMonitor as the fallback.
 - [x] T8 (S4) Phone page with live energy flow (9ed33dc, f908c2d). Read only, no login, home network and VPN only. Grid states were only checked with simulated data.
 - [x] T9 (S4) Phone page history: the last 7 days by house energy, any of them by hours; header fixed on the day total, legend shows the picked hour. Inline route; mockup reviewed by the user on 2026-12-21.
+- [x] T10 (S4) Phone page scene, option A of four mockups: sky by hour, energy as dots scaled logarithmically by power, glowing panels, battery wave. Inline route.
 
 ## Log
 
@@ -56,5 +57,6 @@ Delivery: `main`. Tests: `python3 -m unittest`.
 - 2026-12-17: The plan is active again for Solar Home (a sample every 50 to 60 seconds since 14:16). The timer runs every minute, with SolarNicko still read every five. Its overload alert now needs more than five minutes above the limit, as before the change.
 - 2026-12-21: Phone page history added (T9): `/api/days` and `/api/day?date=` for the last 7 days, finished days cached for an hour. The per-source day split is scaled to the measured house total, so the grid share can differ slightly from the grid counter.
 - 2026-12-18: The user set parameter 04 to 47.2 V on the inverter; the USB reading shows the change at 17:25 local time. The alert limits already assume 47.2 V. The USB reading of this setting sometimes returns one wrong value (1.2 to 52) for a single sample.
+- 2026-12-21: Scene options mocked (polished scene, flow diagram, isometric house, ring); the user chose the polished scene. A linear speed scale looked too violent at 3.9 kW, so speed and spacing follow log2(1 + W / 250).
 - Decided: parameter 04 is 47.2 V (it was 43.6 V until 2026-12-18) and the user checks the battery daily. No fast-discharge alert for now.
 - Next: confirm the grid registers while on grid, and compare USB with DessMonitor over several days (T7 step 6).

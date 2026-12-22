@@ -52,6 +52,72 @@ function subtitle(now) {
   }
 }
 
+// Energy travels as glowing dots. Logarithmic, so a big load reads as more without turning into a stream:
+// 740 W moves at 40 px/s with a dot every 25 px, 3.9 kW at 65 px/s with a dot every 18 px.
+const flows = {};
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+function setFlow(id, watts, reverse = false) {
+  const path = $(id);
+  const flow = (flows[id] ??= { path, length: 0, dots: [], offset: 0, speed: 0 });
+  const w = Math.abs(watts);
+  // Measured only while drawn: some browsers cannot measure a hidden path.
+  if (w > 0 && !flow.length) flow.length = path.getTotalLength();
+  const level = Math.log2(1 + w / 250);
+  const count = w > 0 ? Math.max(2, Math.round(flow.length / Math.max(18, 32 - 3.5 * level))) : 0;
+  while (flow.dots.length > count) flow.dots.pop().remove();
+  while (flow.dots.length < count) flow.dots.push($("dots").appendChild(shape("circle", { class: id.slice(5) })));
+  for (const dot of flow.dots) dot.setAttribute("r", Math.min(3.6, 2.2 + 0.35 * level).toFixed(2));
+  flow.speed = Math.min(70, 16 + 12 * level);
+  flow.reverse = reverse;
+  moveDots(0);
+}
+
+function moveDots(seconds) {
+  for (const flow of Object.values(flows)) {
+    if (!flow.dots.length) continue;
+    flow.offset = (flow.offset + flow.speed * seconds) % flow.length;
+    flow.dots.forEach((dot, index) => {
+      let at = (flow.offset + (index * flow.length) / flow.dots.length) % flow.length;
+      if (flow.reverse) at = flow.length - at;
+      const point = flow.path.getPointAtLength(at);
+      dot.setAttribute("cx", point.x.toFixed(1));
+      dot.setAttribute("cy", point.y.toFixed(1));
+    });
+  }
+}
+
+const SKIES = { night: ["#070B16", "#141A2A"], twilight: ["#1E2240", "#4A3341"], day: ["#16263B", "#24384F"] };
+const skyAt = (hour) => (hour < 6 || hour >= 19 ? "night" : hour < 8 || hour >= 17 ? "twilight" : "day");
+
+function makeStars() {
+  $("stars").replaceChildren(
+    ...Array.from({ length: 26 }, (_, i) => shape("circle", {
+      cx: ((i * 137.508) % 340 + 5).toFixed(1), cy: (((i * 71.3) % 37) * 3.2 + 6).toFixed(1), r: i % 4 ? 0.8 : 1.3,
+      class: "twinkle", style: `animation-delay:${(i % 7) * 0.4}s`,
+    })),
+  );
+}
+
+function paintScene(now) {
+  const sky = skyAt(new Date().getHours());
+  $("sky-top").setAttribute("stop-color", SKIES[sky][0]);
+  $("sky-bottom").setAttribute("stop-color", SKIES[sky][1]);
+  toggle("stars", sky === "night");
+  toggle("cloud", sky !== "night" && now.solar_w < 500);
+  $("window").classList.toggle("lit", sky === "night" && now.house_w > 0);
+  $("panels").style.fillOpacity = now.solar_w >= SUN_W ? (0.35 + 0.6 * Math.min(1, now.solar_w / 1500)).toFixed(2) : "";
+  $("panels").classList.toggle("bright", now.solar_w > 400);
+}
+
+function paintCell(level, charging, supplying) {
+  const top = 236 - Math.max(4, 0.58 * level);
+  $("cell-wave").setAttribute("d", `M88 ${top} q10 -4 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 V236 H88z`);
+  toggle("cell-wave", charging);
+  $("cell-glint").setAttribute("y", top);
+  toggle("cell-glint", supplying);
+}
+
 function toggle(id, visible) {
   $(id).classList.toggle("off", !visible);
 }
@@ -83,7 +149,11 @@ function show(now) {
   toggle("flow-grid", fromGrid);
   toggle("flow-house", now.house_w > 0);
   toggle("flow-battery", charging || supplying);
-  $("flow-battery").classList.toggle("back", charging);
+  setFlow("flow-solar", sunny ? now.solar_w : 0);
+  setFlow("flow-grid", fromGrid ? now.grid_w : 0);
+  setFlow("flow-house", now.house_w);
+  setFlow("flow-battery", charging || supplying ? now.battery_w : 0, charging);
+  paintScene(now);
 
   const known = now.soc_percent !== null;
   const level = known ? now.soc_percent : 0;
@@ -91,6 +161,7 @@ function show(now) {
   const height = Math.max(4, 0.58 * level);
   $("cell-level").setAttribute("height", height);
   $("cell-level").setAttribute("y", 236 - height);
+  paintCell(level, known && charging, known && supplying);
   setText("charge", known ? `Battery ${now.soc_percent}%` : "Battery");
   setText("volts", now.battery_v === null ? "\u2013" : `${now.battery_v.toFixed(1)} V`);
   $("bar").classList.toggle("off", !known);
@@ -343,7 +414,8 @@ function choose(name) {
   for (const item of $("day-legend").children) { item.querySelector("b").textContent = "\u2013"; item.classList.remove("zero"); }
   for (const id of ["grid-note", "battery-note", "solar-note", "limit"]) setText(id, "\u00a0");
   setText("charge", "Battery");
-  for (const id of ["panels", "pole", "window"]) $(id).classList.remove("on");
+  for (const id of ["panels", "pole", "window"]) $(id).classList.remove("on", "lit", "bright");
+  for (const id of ["flow-solar", "flow-grid", "flow-house", "flow-battery"]) setFlow(id, 0);
   setText("day-name", "Today");
   showAge();
   refreshNow();
@@ -378,7 +450,15 @@ async function start() {
   setInterval(visible(refreshDay), DAY_MS);
   setInterval(visible(showAge), 1000);
   document.addEventListener("visibilitychange", visible(() => { refreshNow(); refreshDay(); }));
+  let last = performance.now();
+  const frame = (time) => {
+    if (!still && !document.hidden) moveDots(Math.min(0.05, (time - last) / 1000));
+    last = time;
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
 }
 
 $("back").addEventListener("click", () => pickDay(null));
+makeStars();
 start();

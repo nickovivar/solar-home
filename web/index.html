@@ -26,9 +26,17 @@
   <p id="subtitle" class="subtitle">&nbsp;</p>
 
   <section class="scene" aria-label="Energy now">
-    <svg viewBox="0 0 350 262" aria-hidden="true">
-      <g id="sun"><circle cx="52" cy="46" r="20"/><path d="M80.0 46.0L87.0 46.0 M71.8 65.8L76.7 70.7 M52.0 74.0L52.0 81.0 M32.2 65.8L27.3 70.7 M24.0 46.0L17.0 46.0 M32.2 26.2L27.3 21.3 M52.0 18.0L52.0 11.0 M71.8 26.2L76.7 21.3"/></g>
+    <svg id="scene" viewBox="0 0 350 262" aria-hidden="true">
+      <defs>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <linearGradient id="sky-fill" x1="0" y1="0" x2="0" y2="1"><stop id="sky-top" offset="0"/><stop id="sky-bottom" offset="1"/></linearGradient>
+        <clipPath id="cell-inside"><rect x="128" y="178" width="28" height="58" rx="4"/></clipPath>
+      </defs>
+      <rect id="sky" width="350" height="262" rx="18" fill="url(#sky-fill)"/>
+      <g id="stars"></g>
+      <g id="sun"><circle cx="52" cy="46" r="20"/><path class="spin" d="M80.0 46.0L87.0 46.0 M71.8 65.8L76.7 70.7 M52.0 74.0L52.0 81.0 M32.2 65.8L27.3 70.7 M24.0 46.0L17.0 46.0 M32.2 26.2L27.3 21.3 M52.0 18.0L52.0 11.0 M71.8 26.2L76.7 21.3"/></g>
       <path id="moon" d="M60 28a20 20 0 1 0 10 32a17 17 0 0 1-10-32z"/>
+      <g id="cloud" class="drift"><path d="M30 52h50.6a11 11 0 0 0 0-22a15.4 15.4 0 0 0-28.6-6.6a12.1 12.1 0 0 0-22 8.8a9.9 9.9 0 0 0 0 19.8z"/></g>
       <rect class="wall" x="108" y="140" width="208" height="112" rx="4"/>
       <polygon class="roof" points="148,70 276,70 328,144 96,144"/>
       <g id="panels">
@@ -46,13 +54,14 @@
       <path class="ground" d="M0 252H350"/>
       <path id="pole" d="M36 252V112M16 126H56M21 142H51"/>
       <path id="idle-wire" d="M56 126Q84 160 108 166"/>
-      <g id="cell"><rect x="124" y="174" width="36" height="66" rx="7"/><rect class="cap" x="134" y="168" width="16" height="6" rx="2"/><rect id="cell-level" class="cap" x="128" y="178" width="28" height="58" rx="4"/></g>
-      <rect class="box" x="196" y="188" width="32" height="40" rx="6"/><circle class="knob" cx="212" cy="208" r="5"/>
+      <g id="cell"><rect x="124" y="174" width="36" height="66" rx="7"/><rect class="cap" x="134" y="168" width="16" height="6" rx="2"/><g clip-path="url(#cell-inside)"><rect id="cell-level" class="cap" x="128" y="178" width="28" height="58"/><path id="cell-wave" class="cap wave"/><rect id="cell-glint" class="pulse" x="128" width="28" height="3"/></g></g>
+      <rect class="box" x="196" y="188" width="32" height="40" rx="6"/><circle class="knob pulse" cx="212" cy="208" r="5"/>
       <g id="window"><rect x="258" y="182" width="42" height="46" rx="4"/><path d="M279 182V228M258 205H300"/></g>
       <path id="flow-grid" class="flow" d="M56 126Q78 157 108 157H202V186"/>
       <path id="flow-solar" class="flow" d="M221 148V186"/>
       <path id="flow-battery" class="flow" d="M164 208H196"/>
       <path id="flow-house" class="flow" d="M228 208H256"/>
+      <g id="dots"></g>
     </svg>
   </section>
 

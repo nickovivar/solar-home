@@ -49,23 +49,38 @@ h2 { font-size: 13px; font-weight: 600; color: var(--soft); }
 .power small { margin-left: 2px; font-size: 13px; font-weight: 700; }
 .readings { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 8px; margin-top: 16px; }
 
-#sun circle { fill: var(--solar); } #sun path { stroke: var(--solar); stroke-width: 3; stroke-linecap: round; }
-#moon { fill: #CBD3DF; }
+#sun circle { fill: var(--solar); filter: url(#glow); } #sun path { stroke: var(--solar); stroke-width: 3; stroke-linecap: round; }
+#moon { fill: #CBD3DF; filter: url(#glow); }
+#stars circle { fill: #DDE6F5; }
+#cloud { fill: #5C6777; opacity: 0.85; }
 .wall { fill: #1B2129; } .roof { fill: #262E38; } .box { fill: #39424E; } .knob { fill: #E9EDF2; }
-#panels { fill: #313945; } .on#panels { fill: var(--solar); fill-opacity: 0.92; }
+#panels { fill: #313945; } .on#panels { fill: var(--solar); } .bright#panels { filter: url(#glow); }
 .ground { stroke: #39424E; stroke-width: 2; }
 #pole { fill: none; stroke: #7C8796; stroke-width: 4; stroke-linecap: round; } .on#pole { stroke: var(--grid); }
 #idle-wire { fill: none; stroke: #566171; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; }
 #cell > rect:first-child { fill: #11151A; stroke: var(--battery); stroke-width: 2.5; } .cap { fill: var(--battery); }
 #window rect { fill: #39424E; } #window.on rect { fill: var(--house); } #window path { stroke: #1B2129; stroke-width: 3; }
-.flow { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 3 9; animation: flow 1s linear infinite; }
-.flow.back { animation-direction: reverse; }
+#window.lit rect { fill: #FFD98A; filter: url(#glow); }
+#cell-glint { fill: #fff; opacity: 0.5; }
+/* A faint track; the energy itself travels as dots drawn by app.js. */
+.flow { fill: none; stroke-width: 4; stroke-opacity: 0.22; stroke-linecap: round; stroke-linejoin: round; }
 #flow-grid { stroke: var(--grid); } #flow-solar { stroke: var(--solar); } #flow-battery { stroke: var(--battery); } #flow-house { stroke: var(--house); }
+#dots circle { filter: url(#glow); }
+#dots .grid { fill: var(--grid); } #dots .solar { fill: var(--solar); } #dots .battery { fill: var(--battery); } #dots .house { fill: var(--house); }
 .off { display: none; }
 /* Until the first answer, show no sun, flow or level that could be wrong. */
-[data-state="loading"] :is(.flow, #sun, #moon, #cell-level, #bar-fill, #inverter) { visibility: hidden; }
-@keyframes flow { from { stroke-dashoffset: 12; } to { stroke-dashoffset: 0; } }
-@media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+[data-state="loading"] :is(.flow, #dots, #sun, #moon, #cloud, #cell-level, #cell-wave, #cell-glint, #bar-fill, #inverter) { visibility: hidden; }
+.spin { transform-box: fill-box; transform-origin: center; animation: spin 24s linear infinite; }
+.twinkle { animation: twinkle 3s ease-in-out infinite; }
+.drift { animation: drift 28s linear infinite; }
+.pulse { animation: pulse 2.4s ease-in-out infinite; }
+.wave { animation: wave 2.6s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes twinkle { 50% { opacity: 0.2; } }
+@keyframes drift { from { transform: translateX(-120px); } to { transform: translateX(400px); } }
+@keyframes pulse { 50% { opacity: 0.35; } }
+@keyframes wave { from { transform: translateX(0); } to { transform: translateX(-40px); } }
+@media (prefers-reduced-motion: reduce) { .spin, .twinkle, .drift, .pulse, .wave { animation: none; } }
 
 .card { margin-top: 24px; padding: 18px; border-radius: 20px; background: var(--card); }
 .card h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
